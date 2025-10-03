@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Bomb, Flag, Smile, Frown, Meh, Trophy, TimerIcon, User } from 'lucide-react';
+import { Bomb, Flag, Smile, Frown, Meh, Trophy, TimerIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -22,9 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useFirebase } from '@/firebase';
-import { addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp } from 'firebase/firestore';
-
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
 type Cell = {
   hasBomb: boolean;
@@ -165,7 +163,7 @@ export default function Game() {
     return newGrid;
   };
   
-  const checkForWin = (currentGrid: Grid) => {
+  const checkForWin = async (currentGrid: Grid) => {
     const nonBombCells = gridSize * gridSize - bombCount;
     const revealedCount = currentGrid.flat().filter(cell => cell.isRevealed && !cell.hasBomb).length;
     if (revealedCount === nonBombCells) {
@@ -174,20 +172,24 @@ export default function Game() {
       finalGrid.flat().forEach(cell => {
         if (cell.hasBomb && !cell.isFlagged) {
           cell.isFlagged = true;
-          setFlagsPlaced(f => f + 1);
         };
       });
+      setFlagsPlaced(bombCount);
       setGrid(finalGrid);
       
       if(user && firestore) {
-        const scoresCollection = collection(firestore, 'leaderboard');
-        addDocumentNonBlocking(scoresCollection, {
-          userId: user.uid,
-          username: user.displayName || user.email || 'Anonymous',
-          score: timer,
-          difficulty: difficulty,
-          createdAt: serverTimestamp(),
-        });
+        try {
+          const scoresCollection = collection(firestore, 'leaderboard');
+          await addDoc(scoresCollection, {
+            userId: user.uid,
+            username: user.displayName || user.email || 'Anonymous',
+            score: timer,
+            difficulty: difficulty,
+            createdAt: serverTimestamp(),
+          });
+        } catch (error) {
+           console.error("Error writing document: ", error);
+        }
       }
     }
   };
@@ -223,12 +225,27 @@ export default function Game() {
   
   const handleRightClick = (e: React.MouseEvent, row: number, col: number) => {
     e.preventDefault();
-    if (gameStatus !== 'PLAYING' && gameStatus !== 'LOBBY') return;
-     if (grid[row][col].isRevealed) return;
+    if (gameStatus === 'LOST' || gameStatus === 'WON') return;
+    if (grid.length === 0 || grid[row][col].isRevealed) return;
 
     const newGrid = JSON.parse(JSON.stringify(grid));
     const cell = newGrid[row][col];
 
+    if (gameStatus === 'LOBBY') {
+       const initialGrid = plantBombsAndCalculate({ row: -1, col: -1 }); // Don't protect any cell
+       setGrid(initialGrid);
+       setGameStatus('PLAYING');
+       // We need to use the new grid for the logic below
+       if (initialGrid[row][col].isFlagged) {
+         initialGrid[row][col].isFlagged = false;
+         setFlagsPlaced(f => f - 1);
+       } else if (flagsPlaced < bombCount) {
+         initialGrid[row][col].isFlagged = true;
+         setFlagsPlaced(f => f + 1);
+       }
+       setGrid(initialGrid);
+       return;
+    }
    
     if (cell.isFlagged) {
       cell.isFlagged = false;
@@ -252,11 +269,17 @@ export default function Game() {
   }
 
   const getStatusIcon = () => {
+    const iconProps = {
+        className:"w-10 h-10",
+        onMouseDown: () => setIsMouseDown(true),
+        onMouseUp: () => setIsMouseDown(false),
+        onMouseLeave: () => setIsMouseDown(false)
+    }
     switch (gameStatus) {
-      case 'PLAYING': return <Smile className="text-yellow-400" onMouseDown={() => setIsMouseDown(true)} onMouseUp={() => setIsMouseDown(false)} onMouseLeave={() => setIsMouseDown(false)} />;
-      case 'WON': return <Trophy className="text-green-400" />;
-      case 'LOST': return <Frown className="text-red-400" />;
-      default: return <Meh className="text-gray-400" />;
+      case 'PLAYING': return <Smile {...iconProps} className={cn(iconProps.className, "text-yellow-400")} />;
+      case 'WON': return <Trophy {...iconProps} className={cn(iconProps.className, "text-green-400")} />;
+      case 'LOST': return <Frown {...iconProps} className={cn(iconProps.className, "text-red-400")} />;
+      default: return <Meh {...iconProps} className={cn(iconProps.className, "text-gray-400")} />;
     }
   }
 
@@ -334,8 +357,8 @@ export default function Game() {
                         {gameStatus === 'WON' ? (
                           <>
                             You cleared the board in {formatTime(timer)}!
-                            {user && <p className="text-sm mt-2">Your score has been submitted to the leaderboard.</p>}
-                            {!user && <p className="text-sm mt-2">Log in to submit your score to the leaderboard.</p>}
+                            {user && <div className="text-sm mt-2">Your score has been submitted to the leaderboard.</div>}
+                            {!user && <div className="text-sm mt-2">Log in to submit your score to the leaderboard.</div>}
                           </>
                         ) : 'You clicked on a bomb!'}
                     </AlertDialogDescription>

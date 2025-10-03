@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, where, limit } from 'firebase/firestore';
-import { Trophy, Timer, User as UserIcon } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -68,7 +68,7 @@ function LeaderboardTable({ difficulty }: { difficulty: Difficulty }) {
             <TableRow key={i}>
               <TableCell><Skeleton className="h-5 w-5" /></TableCell>
               <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-              <TableCell className="text-right"><Skeleton className="h-5 w-12" /></TableCell>
+              <TableCell className="text-right"><Skeleton className="h-5 w-16" /></TableCell>
             </TableRow>
           ))}
           {scores && scores.map((entry, index) => (
@@ -89,8 +89,6 @@ function LeaderboardTable({ difficulty }: { difficulty: Difficulty }) {
 
 
 export default function LeaderboardPage() {
-    const [difficulty, setDifficulty] = useState<Difficulty>('EASY');
-
   return (
     <div className="container mx-auto py-10 px-4">
       <Card className="max-w-4xl mx-auto border-primary/20 shadow-lg shadow-primary/10">
@@ -98,20 +96,19 @@ export default function LeaderboardPage() {
           <div className="flex items-center gap-4">
             <Trophy className="w-10 h-10 text-primary" />
             <div>
-              <CardTitle className="text-3xl">Global Leaderboard</CardTitle>
+              <CardTitle className="text-3xl font-headline">Global Leaderboard</CardTitle>
               <CardDescription>
                 See who is the fastest grid cleaner in the world.
               </CardDescription>
             </div>
           </div>
         </CardHeader>
-        <Tabs defaultValue="EASY" onValueChange={(value) => setDifficulty(value as Difficulty)} className="w-full">
+        <Tabs defaultValue="EASY" className="w-full">
             <div className="px-6">
              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="EASY">Easy</TabsTrigger>
-                <TabsTrigger value="MEDIUM">Medium</TabsTrigger>
-                <TabsTrigger value="HARD">Hard</TabsTrigger>GDP
-                <TabsTrigger value="MASTER">Master</TabsTrigger>
+                {difficulties.map(d => (
+                    <TabsTrigger key={d} value={d}>{d.charAt(0) + d.slice(1).toLowerCase()}</TabsTrigger>
+                ))}
              </TabsList>
             </div>
             {difficulties.map(d => (

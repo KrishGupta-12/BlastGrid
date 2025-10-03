@@ -354,17 +354,15 @@ export default function Game() {
                     <AlertDialogTitle className="text-3xl font-bold text-center">
                         {gameStatus === 'WON' ? 'You Win!' : 'Game Over'}
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      <div className="text-center text-lg">
-                        {gameStatus === 'WON' ? (
-                          <>
-                            You cleared the board in {formatTime(timer)}!
-                            {user && <p className="text-sm mt-2">Your score has been submitted to the leaderboard.</p>}
-                            {!user && <p className="text-sm mt-2">Log in to submit your score to the leaderboard.</p>}
-                          </>
-                        ) : 'You clicked on a bomb!'}
-                      </div>
-                    </AlertDialogDescription>
+                    <div className="text-center text-lg text-muted-foreground pt-2">
+                      {gameStatus === 'WON' ? (
+                        <>
+                          <p>You cleared the board in {formatTime(timer)}!</p>
+                          {user && <p className="text-sm mt-2">Your score has been submitted to the leaderboard.</p>}
+                          {!user && <p className="text-sm mt-2">Log in to submit your score to the leaderboard.</p>}
+                        </>
+                      ) : <p>You clicked on a bomb!</p>}
+                    </div>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogAction onClick={restartGame}>Play Again</AlertDialogAction>
@@ -374,3 +372,5 @@ export default function Game() {
     </div>
   );
 }
+
+    

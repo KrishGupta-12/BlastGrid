@@ -30,6 +30,7 @@ import { getEnemyMoves } from "@/ai/flows/adaptive-enemy-ai";
 import type { AdaptiveEnemyAIInput } from "@/ai/flows/adaptive-enemy-ai";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { HowToPlayDialog } from "@/components/how-to-play-dialog";
 
 const CELL_SIZE = 40; // in pixels
 const BOMB_TIMER = 3000; // 3 seconds
@@ -56,6 +57,7 @@ export default function Game() {
   const [explosions, setExplosions] = useState<Explosion[]>([]);
   const [score, setScore] = useState(0);
   const [gameStatus, setGameStatus] = useState<GameStatus>("LOBBY");
+  const [isHowToPlayOpen, setIsHowToPlayOpen] = useState(false);
   
   const [lastMoveTime, setLastMoveTime] = useState(0);
   const [lastEnemyMoveTime, setLastEnemyMoveTime] = useState(0);
@@ -351,7 +353,11 @@ export default function Game() {
     return (
         <div className="text-center">
             <h1 className="text-4xl font-bold mb-8">Ready to Blast?</h1>
-            <Button size="lg" onClick={startGame}>Start Game</Button>
+            <div className="flex gap-4 justify-center">
+                <Button size="lg" onClick={startGame}>Start Game</Button>
+                <Button size="lg" variant="outline" onClick={() => setIsHowToPlayOpen(true)}>How to Play</Button>
+            </div>
+            <HowToPlayDialog isOpen={isHowToPlayOpen} onOpenChange={setIsHowToPlayOpen} />
         </div>
     )
   }

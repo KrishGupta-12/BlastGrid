@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react';
+import { VenetianMask } from 'lucide-react';
 
 export function BombPixelIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -72,10 +73,6 @@ export function PlayerIcon(props: SVGProps<SVGSVGElement>) {
 
 export function EnemyIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="#dc2626" {...props}>
-      <path d="M3,13 V3 h10 v10 z M5,7 h2 v2 H5 Z m4,0 h2 v2 H9 Z" />
-      <path d="M2,2 h2 v2 H2 Z m10,0 h2 v2 h-2 Z M2,12 h2 v2 H2 Z m10,0 h2 v2 h-2 Z" />
-      <path d="M6,6 h4 v4 H6 Z" fill="white" />
-    </svg>
+    <VenetianMask {...props} />
   );
 }

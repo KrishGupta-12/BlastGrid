@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import {
   Table,
   TableBody,
@@ -11,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trophy } from "lucide-react";
-import { useCollection, useFirebase } from "@/firebase";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -27,7 +26,7 @@ type Score = {
 export default function LeaderboardPage() {
   const { firestore } = useFirebase();
 
-  const scoresQuery = useMemo(() => {
+  const scoresQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
       collection(firestore, "scores"),

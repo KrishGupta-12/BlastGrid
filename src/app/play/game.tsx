@@ -191,7 +191,7 @@ export default function Game() {
       }
 
       // Enemy Spawning
-      if (Math.random() < 0.01 + survivalTime / 1000) { // Increase spawn rate over time
+      if (Math.random() < 0.005 + survivalTime / 2000) { // Slower spawn rate increase
           const side = Math.floor(Math.random() * 4);
           let position;
           switch(side) {
@@ -200,7 +200,7 @@ export default function Game() {
               case 2: position = { x: Math.random() * ARENA_WIDTH, y: ARENA_HEIGHT + 20 }; break; // Bottom
               default: position = { x: -20, y: Math.random() * ARENA_HEIGHT }; break; // Left
           }
-          const health = 20 + Math.floor(survivalTime / 10);
+          const health = 20 + Math.floor(survivalTime / 15); // Slower health scaling
           const newEnemyId = `enemy-${currentTime}-${Math.random()}`;
           setEnemies(e => [...e, {id: newEnemyId, position, isAlive: true, health }]);
       }
@@ -241,7 +241,7 @@ export default function Game() {
           const dx = player.position.x - e.position.x;
           const dy = player.position.y - e.position.y;
           const dist = Math.hypot(dx, dy);
-          const enemySpeed = 60 + survivalTime / 10;
+          const enemySpeed = 40 + survivalTime / 12; // Slower speed scaling
           if (dist > 1) {
               e.position.x += (dx / dist) * enemySpeed * deltaTime;
               e.position.y += (dy / dist) * enemySpeed * deltaTime;

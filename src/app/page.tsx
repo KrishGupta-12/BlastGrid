@@ -1,66 +1,39 @@
 import { Button } from "@/components/ui/button";
-import Image from "next/image";
+import { Gamepad2, Trophy } from "lucide-react";
 import Link from "next/link";
-import { Bomb, Gamepad2, Puzzle } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Header } from "@/components/header";
 
 export default function Home() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-full py-12 px-4 sm:px-6 lg:px-8">
-      <div className="w-full max-w-4xl mx-auto text-center">
-        <div className="relative w-full h-64 md:h-80 lg:h-96 rounded-xl overflow-hidden shadow-2xl mb-8 border-4 border-primary bg-muted">
-          <div className="absolute inset-0 flex items-center justify-center p-4">
-             <Bomb size={128} className="text-primary drop-shadow-lg" />
+      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] text-center px-4">
+        <main className="flex-1 flex flex-col items-center justify-center">
+        <div className="absolute top-0 left-0 w-full h-full bg-grid-small-white/[0.2] -z-10"></div>
+          <div className="absolute pointer-events-none inset-0 flex items-center justify-center bg-background [mask-image:radial-gradient(ellipse_at_center,transparent_20%,black)] -z-10"></div>
+
+          <h1 className="text-6xl md:text-8xl font-bold font-headline bg-clip-text text-transparent bg-gradient-to-b from-neutral-50 to-neutral-400 py-4">
+            BlastGrid
+          </h1>
+
+          <p className="mt-4 max-w-2xl mx-auto text-lg md:text-xl text-neutral-300">
+            The classic bomb-finding puzzle game, reimagined with a modern, dark twist.
+            Test your logic, race the clock, and climb the global leaderboard.
+          </p>
+
+          <div className="mt-10 flex flex-col sm:flex-row items-center gap-4">
+            <Link href="/play" passHref>
+              <Button size="lg" className="text-lg px-8 py-6 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 transform hover:scale-105">
+                <Gamepad2 className="mr-3 h-6 w-6" />
+                Play Now
+              </Button>
+            </Link>
+            <Link href="/leaderboard" passHref>
+              <Button size="lg" variant="outline" className="text-lg px-8 py-6 border-2 border-primary/50 hover:bg-primary/10 hover:text-primary-foreground transition-all duration-300 transform hover:scale-105">
+                <Trophy className="mr-3 h-6 w-6" />
+                View Leaderboard
+              </Button>
+            </Link>
           </div>
-          <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-            <h1 className="text-5xl md:text-7xl lg:text-8xl font-headline font-bold text-white drop-shadow-lg">
-              BlastGrid
-            </h1>
-          </div>
-        </div>
-
-        <p className="mt-4 max-w-2xl mx-auto text-xl text-foreground/80">
-          A retro-style puzzle game of logic and deduction. Can you clear the grid without setting off a bomb?
-        </p>
-
-        <div className="mt-10 flex justify-center gap-4">
-          <Link href="/play" passHref>
-            <Button size="lg" className="text-lg px-8 py-6">
-              <Gamepad2 className="mr-2 h-6 w-6" />
-              Play Game
-            </Button>
-          </Link>
-        </div>
-
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Puzzle className="text-primary"/>
-                Test Your Wits
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">
-                Use numbers to figure out where the hidden bombs are.
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Bomb className="text-primary"/>
-                Don't Blow It!
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">
-                One wrong click and it's game over. Click carefully!
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        </main>
       </div>
-    </div>
   );
 }

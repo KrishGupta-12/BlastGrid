@@ -3,16 +3,33 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, BombIcon } from "lucide-react";
+import { Menu, BombIcon, User } from "lucide-react";
 import { usePathname } from 'next/navigation';
 import { cn } from "@/lib/utils";
+import { useUser } from "@/firebase";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { getAuth, signOut } from "firebase/auth";
 
 const navLinks = [
   { href: "/play", label: "Play" },
+  { href: "/leaderboard", label: "Leaderboard" },
 ];
 
 export function Header() {
   const pathname = usePathname();
+  const { user, isUserLoading } = useUser();
+  const auth = getAuth();
+
+  const handleLogout = () => {
+    signOut(auth);
+  };
 
   const NavLinks = ({ className }: { className?: string }) => (
     <nav className={cn("flex items-center gap-4 lg:gap-6", className)}>
@@ -32,7 +49,7 @@ export function Header() {
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-20 items-center justify-between">
         <Link href="/" className="flex items-center gap-2 font-bold text-xl mr-auto">
           <BombIcon className="h-7 w-7 text-primary" />
@@ -41,20 +58,76 @@ export function Header() {
         <div className="hidden md:flex items-center gap-6">
           <NavLinks />
         </div>
-        <div className="md:hidden">
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="h-6 w-6" />
-                <span className="sr-only">Toggle Menu</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right">
-              <div className="flex flex-col gap-6 pt-10">
-                <NavLinks className="flex-col !items-start gap-6" />
-              </div>
-            </SheetContent>
-          </Sheet>
+        <div className="flex items-center gap-4">
+          {!isUserLoading && (
+            <div className="hidden md:flex items-center gap-4">
+              {user ? (
+                 <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                     <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                       <User className="h-5 w-5" />
+                     </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-56" align="end" forceMount>
+                    <DropdownMenuLabel className="font-normal">
+                      <div className="flex flex-col space-y-1">
+                        <p className="text-sm font-medium leading-none">
+                          {user.displayName || user.email}
+                        </p>
+                        <p className="text-xs leading-none text-muted-foreground">
+                          {user.email}
+                        </p>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                     <DropdownMenuItem asChild>
+                       <Link href="/profile">Profile</Link>
+                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleLogout}>
+                      Log out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <>
+                  <Link href="/login" passHref>
+                    <Button variant="ghost">Login</Button>
+                  </Link>
+                  <Link href="/signup" passHref>
+                    <Button>Sign Up</Button>
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
+          <div className="md:hidden">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-6 w-6" />
+                  <span className="sr-only">Toggle Menu</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right">
+                <div className="flex flex-col gap-6 pt-10">
+                  <NavLinks className="flex-col !items-start gap-6" />
+                   <div className="flex flex-col gap-4 mt-4">
+                      {user ? (
+                        <>
+                           <Link href="/profile" className="text-foreground/60 hover:text-foreground/80">Profile</Link>
+                           <Button onClick={handleLogout} variant="ghost" className="justify-start p-0 text-foreground/60 hover:text-foreground/80">Log out</Button>
+                        </>
+                      ) : (
+                        <>
+                          <Link href="/login" className="text-foreground/60 hover:text-foreground/80">Login</Link>
+                          <Link href="/signup" className="text-foreground/60 hover:text-foreground/80">Sign Up</Link>
+                        </>
+                      )}
+                    </div>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </div>
     </header>

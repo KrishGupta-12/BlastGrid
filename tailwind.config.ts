@@ -81,8 +81,8 @@ export default {
           },
         },
         'pulse-bomb': {
-          '0%, 100%': { transform: 'scale(1)', color: 'hsl(var(--destructive))' },
-          '50%': { transform: 'scale(1.2)', color: 'white' },
+          '0%, 100%': { transform: 'scale(1)' },
+          '50%': { transform: 'scale(1.2)'},
         },
       },
       animation: {
@@ -90,6 +90,9 @@ export default {
         'accordion-up': 'accordion-up 0.2s ease-out',
         'pulse-bomb': 'pulse-bomb 0.5s ease-in-out forwards',
       },
+      backgroundImage: {
+        'grid-small-white': "url('data:image/svg+xml,%3Csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 20\" fill=\"white\"%3E%3Cpath fill-rule=\"evenodd\" d=\"M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z\" clip-rule=\"evenodd\" /%3E%3C/svg%3E')",
+      }
     },
   },
   plugins: [

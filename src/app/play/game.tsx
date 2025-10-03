@@ -31,6 +31,10 @@ import type { AdaptiveEnemyAIInput } from "@/ai/flows/adaptive-enemy-ai";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { HowToPlayDialog } from "@/components/how-to-play-dialog";
+import { useFirebase } from "@/firebase";
+import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
+import { collection, serverTimestamp, addDoc, Firestore } from "firebase/firestore";
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const CELL_SIZE = 40; // in pixels
 const BOMB_TIMER = 3000; // 3 seconds
@@ -48,6 +52,23 @@ const INITIAL_PLAYER_STATE: Player = {
   isAlive: true,
 };
 
+async function saveScore(db: Firestore, userId: string, score: number) {
+  const scoresCol = collection(db, "scores");
+  
+  const scoreData = {
+      userId: userId,
+      totalScore: score,
+      createdAt: serverTimestamp(),
+      enemiesDefeated: 0,
+      obstaclesDestroyed: 0,
+      timeSurvived: 0,
+      matchId: "match-" + Date.now(), // Simplified matchId
+  };
+
+  // We are not awaiting this promise to avoid blocking UI rendering
+  addDocumentNonBlocking(scoresCol, scoreData);
+}
+
 export default function Game() {
   const [level, setLevel] = useState(0);
   const [grid, setGrid] = useState<Grid>(() => JSON.parse(JSON.stringify(levels[level])));
@@ -64,6 +85,8 @@ export default function Game() {
   const [lastAiThinkTime, setLastAiThinkTime] = useState(0);
 
   const { toast } = useToast();
+  const { auth, firestore, user, isUserLoading } = useFirebase();
+
 
   const gridWidth = useMemo(() => grid[0]?.length || 0, [grid]);
   const gridHeight = useMemo(() => grid.length || 0, [grid]);
@@ -88,6 +111,10 @@ export default function Game() {
   }, [gridWidth, gridHeight]);
 
   const startGame = () => {
+    if (!user && !isUserLoading) {
+      initiateAnonymousSignIn(auth);
+      toast({title: "Signing in...", description: "Signing in anonymously to save your score."});
+    }
     setLevel(0);
     setScore(0);
     setupLevel(0);
@@ -150,6 +177,18 @@ export default function Game() {
       timer: BOMB_TIMER,
     }]);
   }, [player, bombs, gameStatus]);
+  
+  const handleGameOver = useCallback(() => {
+    setGameStatus("GAME_OVER");
+    if (user && score > 0) {
+      saveScore(firestore, user.uid, score);
+      toast({
+        title: "Score Submitted!",
+        description: "Your score has been saved to the leaderboard.",
+      });
+    }
+  }, [user, score, firestore, toast]);
+
 
   // Game loop
   useEffect(() => {
@@ -215,12 +254,12 @@ export default function Game() {
       setGrid(newGrid);
 
       if (playerKilled && player.isAlive) {
-        setPlayer(p => ({...p, lives: p.lives - 1, isAlive: p.lives - 1 > 0}));
-        if (player.lives -1 <= 0) {
-            setGameStatus('GAME_OVER');
+        const newLives = player.lives - 1;
+        setPlayer(p => ({...p, lives: newLives, isAlive: newLives > 0}));
+        if (newLives <= 0) {
+            handleGameOver();
         } else {
-            toast({ title: "Ouch!", description: `You have ${player.lives - 1} lives left.`, variant: 'destructive'});
-            // Brief invincibility could be added here
+            toast({ title: "Ouch!", description: `You have ${newLives} lives left.`, variant: 'destructive'});
         }
       }
 
@@ -237,39 +276,38 @@ export default function Game() {
       // Enemy Movement
       if (now - lastEnemyMoveTime > ENEMY_MOVE_INTERVAL) {
         setLastEnemyMoveTime(now);
-        // AI logic will be called separately to not block the game loop
       }
 
        // Check for player collision with enemies
         enemies.forEach(enemy => {
             if (player.isAlive && enemy.isAlive && player.position.x === enemy.position.x && player.position.y === enemy.position.y) {
-                setPlayer(p => ({ ...p, lives: p.lives - 1, isAlive: p.lives - 1 > 0 }));
-                 if (player.lives -1 <= 0) {
-                    setGameStatus('GAME_OVER');
+                const newLives = player.lives - 1;
+                setPlayer(p => ({ ...p, lives: newLives, isAlive: newLives > 0 }));
+                 if (newLives <= 0) {
+                    handleGameOver();
                 } else {
-                    toast({ title: "Caught!", description: `You have ${player.lives - 1} lives left.`, variant: 'destructive' });
+                    toast({ title: "Caught!", description: `You have ${newLives} lives left.`, variant: 'destructive' });
                 }
             }
         });
         
         // Check for win condition
-        if (enemies.every(e => !e.isAlive)) {
+        if (enemies.filter(e => e.isAlive).length === 0) {
             const nextLevel = level + 1;
             if (nextLevel < levels.length) {
                 setLevel(nextLevel);
                 setupLevel(nextLevel);
                 toast({title: "Level Cleared!", description: `Get ready for level ${nextLevel + 1}`});
             } else {
-                setGameStatus("GAME_OVER");
+                handleGameOver();
                 toast({title: "Congratulations!", description: "You beat the game!"});
             }
         }
 
-
     }, 100);
 
     return () => clearInterval(gameInterval);
-  }, [gameStatus, grid, player, enemies, lastEnemyMoveTime, level, setupLevel, toast]);
+  }, [gameStatus, grid, player, enemies, lastEnemyMoveTime, level, setupLevel, toast, gridWidth, gridHeight, handleGameOver]);
   
   // AI thinking interval
   useEffect(() => {
@@ -354,7 +392,9 @@ export default function Game() {
         <div className="text-center">
             <h1 className="text-4xl font-bold mb-8">Ready to Blast?</h1>
             <div className="flex gap-4 justify-center">
-                <Button size="lg" onClick={startGame}>Start Game</Button>
+                <Button size="lg" onClick={startGame} disabled={isUserLoading}>
+                  {isUserLoading ? "Loading..." : "Start Game"}
+                </Button>
                 <Button size="lg" variant="outline" onClick={() => setIsHowToPlayOpen(true)}>How to Play</Button>
             </div>
             <HowToPlayDialog isOpen={isHowToPlayOpen} onOpenChange={setIsHowToPlayOpen} />

@@ -1,447 +1,400 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { levels } from "@/lib/levels";
 import {
   CellType,
   type Grid,
   type Player,
   type Enemy,
-  type Bomb,
-  type Position,
-  type Explosion,
+  type Projectile,
+  type ExperienceOrb,
   GameStatus,
+  Upgrade,
+  Position,
 } from "@/lib/types";
 import {
-  BombPixelIcon,
-  ExplosionPixelIcon,
-  HardObstacleIcon,
   PlayerIcon,
   EnemyIcon,
-  PowerupBombRadiusIcon,
-  PowerupSpeedIcon,
-  SoftObstacleIcon,
 } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn, formatTime } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
-import { Heart, BombIcon as BombIconLucide, Shield, Zap } from "lucide-react";
+import { Heart, Star, Zap, ChevronsUp, ShieldAlert, ZapIcon } from "lucide-react";
 import { GameOverDialog } from "@/components/game-over-dialog";
-import { getEnemyMoves } from "@/ai/flows/adaptive-enemy-ai";
-import type { AdaptiveEnemyAIInput } from "@/ai/flows/adaptive-enemy-ai";
-import { useToast } from "@/hooks/use-toast";
-import { Button } from "@/components/ui/button";
 import { HowToPlayDialog } from "@/components/how-to-play-dialog";
+import { Button } from "@/components/ui/button";
 import { useFirebase } from "@/firebase";
 import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
-import { collection, serverTimestamp, addDoc, Firestore } from "firebase/firestore";
+import { collection, serverTimestamp } from "firebase/firestore";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { Progress } from "@/components/ui/progress";
 
-const CELL_SIZE = 40; // in pixels
-const BOMB_TIMER = 3000; // 3 seconds
-const EXPLOSION_TIMER = 500; // 0.5 seconds
-const PLAYER_MOVE_COOLDOWN = 150; // ms
-const ENEMY_MOVE_INTERVAL = 750; // ms
-const AI_THINK_INTERVAL = 2000; // ms
+const ARENA_WIDTH = 800;
+const ARENA_HEIGHT = 600;
+const PLAYER_MOVE_SPEED = 200; // pixels per second
 
 const INITIAL_PLAYER_STATE: Player = {
-  position: { x: 1, y: 1 },
-  speed: 1,
-  bombRadius: 1,
-  hasRemoteDetonation: false,
+  position: { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 },
+  speed: PLAYER_MOVE_SPEED,
   lives: 3,
   isAlive: true,
+  level: 1,
+  xp: 0,
+  attackSpeed: 1.5, // attacks per second
+  attackDamage: 10,
+  projectileSpeed: 300, // pixels per second
 };
 
-async function saveScore(db: Firestore, userId: string, score: number) {
+const XP_PER_LEVEL = [0, 100, 250, 500, 800, 1200, 1700, 2300, 3000, 4000]; // XP needed to reach next level
+
+const UPGRADES: Upgrade[] = [
+    { id: 'attack-speed', title: 'Increased Fire Rate', description: 'Shoot 25% faster.', apply: p => ({...p, attackSpeed: p.attackSpeed * 1.25}) },
+    { id: 'attack-damage', title: 'Sharper Projectiles', description: 'Deal 20% more damage.', apply: p => ({...p, attackDamage: p.attackDamage * 1.2 }) },
+    { id: 'projectile-speed', title: 'Faster Bullets', description: 'Projectiles travel 30% faster.', apply: p => ({...p, projectileSpeed: p.projectileSpeed * 1.3 }) },
+    { id: 'player-speed', title: 'Swift Movement', description: 'Move 15% faster.', apply: p => ({...p, speed: p.speed * 1.15 }) },
+];
+
+
+async function saveScore(db: any, userId: string, score: number, level: number) {
+  if (!db || !userId) return;
   const scoresCol = collection(db, "scores");
   
   const scoreData = {
       userId: userId,
       totalScore: score,
+      level,
       createdAt: serverTimestamp(),
-      enemiesDefeated: 0,
-      obstaclesDestroyed: 0,
-      timeSurvived: 0,
-      matchId: "match-" + Date.now(), // Simplified matchId
   };
 
-  // We are not awaiting this promise to avoid blocking UI rendering
   addDocumentNonBlocking(scoresCol, scoreData);
 }
 
 export default function Game() {
-  const [level, setLevel] = useState(0);
-  const [grid, setGrid] = useState<Grid>(() => JSON.parse(JSON.stringify(levels[level])));
   const [player, setPlayer] = useState<Player>(INITIAL_PLAYER_STATE);
   const [enemies, setEnemies] = useState<Enemy[]>([]);
-  const [bombs, setBombs] = useState<Bomb[]>([]);
-  const [explosions, setExplosions] = useState<Explosion[]>([]);
-  const [score, setScore] = useState(0);
+  const [projectiles, setProjectiles] = useState<Projectile[]>([]);
+  const [orbs, setOrbs] = useState<ExperienceOrb[]>([]);
   const [gameStatus, setGameStatus] = useState<GameStatus>("LOBBY");
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState(false);
-  
-  const [lastMoveTime, setLastMoveTime] = useState(0);
-  const [lastEnemyMoveTime, setLastEnemyMoveTime] = useState(0);
-  const [lastAiThinkTime, setLastAiThinkTime] = useState(0);
+  const [survivalTime, setSurvivalTime] = useState(0);
+  const [lastAttackTime, setLastAttackTime] = useState(0);
+  const [availableUpgrades, setAvailableUpgrades] = useState<Upgrade[]>([]);
 
-  const { toast } = useToast();
   const { auth, firestore, user, isUserLoading } = useFirebase();
 
+  // Keyboard state
+  const [keys, setKeys] = useState<Record<string, boolean>>({});
 
-  const gridWidth = useMemo(() => grid[0]?.length || 0, [grid]);
-  const gridHeight = useMemo(() => grid.length || 0, [grid]);
+  const xpToNextLevel = useMemo(() => XP_PER_LEVEL[player.level] ?? Infinity, [player.level]);
+  const currentLevelXp = useMemo(() => XP_PER_LEVEL[player.level-1] ?? 0, [player.level]);
 
-  const setupLevel = useCallback((levelIndex: number) => {
-    const newGrid = JSON.parse(JSON.stringify(levels[levelIndex]));
-    setGrid(newGrid);
-    setPlayer({ ...INITIAL_PLAYER_STATE, position: {x: 1, y: 1} });
-    const newEnemies: Enemy[] = [];
-    if (levelIndex === 0) {
-      newEnemies.push({ id: "e1", position: { x: gridWidth - 2, y: gridHeight - 2 }, isAlive: true });
-      newEnemies.push({ id: "e2", position: { x: gridWidth - 2, y: 1 }, isAlive: true });
-    } else {
-      newEnemies.push({ id: "e1", position: { x: gridWidth - 2, y: gridHeight - 2 }, isAlive: true });
-      newEnemies.push({ id: "e2", position: { x: 1, y: gridHeight - 2 }, isAlive: true });
-      newEnemies.push({ id: "e3", position: { x: gridWidth - 2, y: 1 }, isAlive: true });
-    }
-    setEnemies(newEnemies);
-    setBombs([]);
-    setExplosions([]);
-    setGameStatus("PLAYING");
-  }, [gridWidth, gridHeight]);
-
-  const startGame = () => {
+  const startGame = useCallback(() => {
     if (!user && !isUserLoading) {
       initiateAnonymousSignIn(auth);
-      toast({title: "Signing in...", description: "Signing in anonymously to save your score."});
     }
-    setLevel(0);
-    setScore(0);
-    setupLevel(0);
-  };
-  
-  const restartGame = () => {
-    setScore(0);
-    setupLevel(level);
-  }
+    setPlayer(INITIAL_PLAYER_STATE);
+    setEnemies([]);
+    setProjectiles([]);
+    setOrbs([]);
+    setSurvivalTime(0);
+    setGameStatus("PLAYING");
+  }, [user, isUserLoading, auth]);
 
-  const isWalkable = useCallback((x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= gridWidth || y >= gridHeight) return false;
-    const cell = grid[y][x];
-    const isObstacle = cell === CellType.HARD_OBSTACLE || cell === CellType.SOFT_OBSTACLE || cell === CellType.BOMB;
-    return !isObstacle;
-  }, [grid, gridWidth, gridHeight]);
-
-  const handlePlayerMove = useCallback((dx: number, dy: number) => {
-    if (gameStatus !== "PLAYING" || !player.isAlive) return;
-
-    const now = Date.now();
-    if (now - lastMoveTime < PLAYER_MOVE_COOLDOWN / player.speed) return;
-    
-    const { x, y } = player.position;
-    const newX = x + dx;
-    const newY = y + dy;
-
-    if (isWalkable(newX, newY)) {
-      const newPlayer = { ...player, position: { x: newX, y: newY } };
-      
-      const cell = grid[newY][newX];
-      if (cell >= CellType.POWERUP_BOMB_RADIUS) {
-        if (cell === CellType.POWERUP_BOMB_RADIUS) {
-            newPlayer.bombRadius++;
-            toast({ title: "Power-up!", description: "Bigger bombs!"});
-        }
-        if (cell === CellType.POWERUP_SPEED) {
-            newPlayer.speed = Math.min(newPlayer.speed + 0.5, 3);
-            toast({ title: "Power-up!", description: "Speed boost!"});
-        }
-        const newGrid = grid.map(row => [...row]);
-        newGrid[newY][newX] = CellType.EMPTY;
-        setGrid(newGrid);
-      }
-      setPlayer(newPlayer);
-      setLastMoveTime(now);
-    }
-  }, [player, grid, gameStatus, isWalkable, lastMoveTime, toast]);
-
-  const plantBomb = useCallback(() => {
-    if (gameStatus !== "PLAYING" || !player.isAlive) return;
-    
-    const { x, y } = player.position;
-    if (bombs.find(b => b.position.x === x && b.position.y === y)) return;
-
-    setBombs(prev => [...prev, {
-      id: Date.now(),
-      position: { x, y },
-      radius: player.bombRadius,
-      timer: BOMB_TIMER,
-    }]);
-  }, [player, bombs, gameStatus]);
-  
   const handleGameOver = useCallback(() => {
     setGameStatus("GAME_OVER");
-    if (user && score > 0) {
-      saveScore(firestore, user.uid, score);
-      toast({
-        title: "Score Submitted!",
-        description: "Your score has been saved to the leaderboard.",
-      });
+    if (user && survivalTime > 0) {
+      saveScore(firestore, user.uid, survivalTime, player.level);
     }
-  }, [user, score, firestore, toast]);
+  }, [user, survivalTime, player.level, firestore]);
 
+  const chooseUpgrade = (upgrade: Upgrade) => {
+    setPlayer(prev => upgrade.apply(prev));
+    setGameStatus('PLAYING');
+  }
 
-  // Game loop
-  useEffect(() => {
-    if (gameStatus !== 'PLAYING') return;
+  const getThreeRandomUpgrades = () => {
+    const shuffled = [...UPGRADES].sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, 3);
+  }
 
-    const gameInterval = setInterval(() => {
-      const now = Date.now();
-      
-      // Update bombs and trigger explosions
-      let newExplosions: Explosion[] = [];
-      let explodedBombsIds: number[] = [];
-      let newGrid = grid.map(row => [...row]);
-      let playerKilled = false;
-      let killedEnemies: string[] = [];
-      
-      setBombs(prev => prev.map(bomb => ({ ...bomb, timer: bomb.timer - 100 })).filter(bomb => {
-        if (bomb.timer <= 0) {
-          explodedBombsIds.push(bomb.id);
-          const explosionId = Date.now() + Math.random();
-          newExplosions.push({ id: explosionId, position: bomb.position, timer: EXPLOSION_TIMER });
-          
-          const directions = [{x:0,y:0}, {x:1,y:0}, {x:-1,y:0}, {x:0,y:1}, {x:0,y:-1}];
-          for (const dir of directions) {
-            for (let i = (dir.x === 0 && dir.y === 0 ? 0 : 1); i <= bomb.radius; i++) {
-              const ex = bomb.position.x + dir.x * i;
-              const ey = bomb.position.y + dir.y * i;
-              
-              if (ex < 0 || ex >= gridWidth || ey < 0 || ey >= gridHeight) break;
-              if (grid[ey][ex] === CellType.HARD_OBSTACLE) break;
-
-              newExplosions.push({ id: explosionId + ex + ey, position: {x: ex, y: ey}, timer: EXPLOSION_TIMER });
-
-              if (grid[ey][ex] === CellType.SOFT_OBSTACLE) {
-                 if (Math.random() > 0.7) { // 30% chance to spawn power-up
-                  newGrid[ey][ex] = Math.random() > 0.5 ? CellType.POWERUP_BOMB_RADIUS : CellType.POWERUP_SPEED;
-                } else {
-                  newGrid[ey][ex] = CellType.EMPTY;
-                }
-                setScore(s => s + 10);
-                break;
-              }
-            }
+  const findNearestEnemy = (pos: Position, maxDist: number = Infinity): Enemy | null => {
+      let nearest: Enemy | null = null;
+      let minDistance = maxDist;
+      enemies.forEach(enemy => {
+          const dx = enemy.position.x - pos.x;
+          const dy = enemy.position.y - pos.y;
+          const distance = Math.sqrt(dx*dx + dy*dy);
+          if (distance < minDistance) {
+              minDistance = distance;
+              nearest = enemy;
           }
-          return false;
-        }
-        return true;
-      }));
+      });
+      return nearest;
+  }
 
-      // Update explosions
-      setExplosions(prev => [...prev, ...newExplosions]);
-
-      setExplosions(prev => prev.map(exp => ({ ...exp, timer: exp.timer - 100 })).filter(exp => {
-        if (exp.timer > 0) {
-            if (player.position.x === exp.position.x && player.position.y === exp.position.y) playerKilled = true;
-            enemies.forEach(enemy => {
-                if(enemy.position.x === exp.position.x && enemy.position.y === exp.position.y) {
-                    if(!killedEnemies.includes(enemy.id)) killedEnemies.push(enemy.id);
-                }
-            });
-        }
-        return exp.timer > 0;
-      }));
-      setGrid(newGrid);
-
-      if (playerKilled && player.isAlive) {
-        const newLives = player.lives - 1;
-        setPlayer(p => ({...p, lives: newLives, isAlive: newLives > 0}));
-        if (newLives <= 0) {
-            handleGameOver();
-        } else {
-            toast({ title: "Ouch!", description: `You have ${newLives} lives left.`, variant: 'destructive'});
-        }
-      }
-
-      if (killedEnemies.length > 0) {
-        setEnemies(prev => prev.filter(e => {
-            if (killedEnemies.includes(e.id)) {
-                setScore(s => s + 100);
-                return false;
-            }
-            return true;
-        }));
-      }
-
-      // Enemy Movement
-      if (now - lastEnemyMoveTime > ENEMY_MOVE_INTERVAL) {
-        setLastEnemyMoveTime(now);
-      }
-
-       // Check for player collision with enemies
-        enemies.forEach(enemy => {
-            if (player.isAlive && enemy.isAlive && player.position.x === enemy.position.x && player.position.y === enemy.position.y) {
-                const newLives = player.lives - 1;
-                setPlayer(p => ({ ...p, lives: newLives, isAlive: newLives > 0 }));
-                 if (newLives <= 0) {
-                    handleGameOver();
-                } else {
-                    toast({ title: "Caught!", description: `You have ${newLives} lives left.`, variant: 'destructive' });
-                }
-            }
-        });
-        
-        // Check for win condition
-        if (enemies.filter(e => e.isAlive).length === 0) {
-            const nextLevel = level + 1;
-            if (nextLevel < levels.length) {
-                setLevel(nextLevel);
-                setupLevel(nextLevel);
-                toast({title: "Level Cleared!", description: `Get ready for level ${nextLevel + 1}`});
-            } else {
-                handleGameOver();
-                toast({title: "Congratulations!", description: "You beat the game!"});
-            }
-        }
-
-    }, 100);
-
-    return () => clearInterval(gameInterval);
-  }, [gameStatus, grid, player, enemies, lastEnemyMoveTime, level, setupLevel, toast, gridWidth, gridHeight, handleGameOver]);
-  
-  // AI thinking interval
+  // Main game loop
   useEffect(() => {
-    if (gameStatus !== 'PLAYING') return;
+    if (gameStatus !== "PLAYING") return;
     
-    const think = async () => {
-        if(Date.now() - lastAiThinkTime < AI_THINK_INTERVAL) return;
-        setLastAiThinkTime(Date.now());
-        
-        const livingEnemies = enemies.filter(e => e.isAlive);
-        if (livingEnemies.length === 0) return;
+    let lastTime = performance.now();
 
-        const input: AdaptiveEnemyAIInput = {
-            playerLocation: player.position,
-            enemyLocations: livingEnemies.map(e => ({id: e.id, x: e.position.x, y: e.position.y})),
-            gridSize: { width: gridWidth, height: gridHeight },
-            obstacleLocations: [],
-        };
-        grid.forEach((row, y) => row.forEach((cell, x) => {
-            if (cell === CellType.HARD_OBSTACLE || cell === CellType.SOFT_OBSTACLE || bombs.some(b => b.position.x === x && b.position.y === y)) {
-                input.obstacleLocations.push({x, y});
+    const gameLoop = (currentTime: number) => {
+      const deltaTime = (currentTime - lastTime) / 1000; // seconds
+      lastTime = currentTime;
+
+      // Update survival time
+      setSurvivalTime(t => t + deltaTime);
+
+      // Player Movement
+      setPlayer(p => {
+        if (!p.isAlive) return p;
+        let dx = 0;
+        let dy = 0;
+        if (keys['ArrowUp'] || keys['w']) dy -= 1;
+        if (keys['ArrowDown'] || keys['s']) dy += 1;
+        if (keys['ArrowLeft'] || keys['a']) dx -= 1;
+        if (keys['ArrowRight'] || keys['d']) dx += 1;
+
+        if (dx !== 0 || dy !== 0) {
+          const magnitude = Math.sqrt(dx * dx + dy * dy);
+          const moveX = (dx / magnitude) * p.speed * deltaTime;
+          const moveY = (dy / magnitude) * p.speed * deltaTime;
+          
+          return {
+            ...p,
+            position: {
+              x: Math.max(10, Math.min(ARENA_WIDTH - 10, p.position.x + moveX)),
+              y: Math.max(10, Math.min(ARENA_HEIGHT - 10, p.position.y + moveY)),
             }
-        }));
-
-        try {
-            const moves = await getEnemyMoves(input);
-            setEnemies(currentEnemies => currentEnemies.map(enemy => {
-                const move = moves.find(m => m.id === enemy.id);
-                if (move) {
-                    return {...enemy, position: move.nextMove};
-                }
-                return enemy;
-            }));
-        } catch (error) {
-            console.error("AI move generation failed:", error);
-            toast({title: "AI Error", description: "Enemies are confused!", variant: "destructive"});
+          };
         }
+        return p;
+      });
+
+      // Player Attack
+      if (currentTime - lastAttackTime > 1000 / player.attackSpeed) {
+        const nearestEnemy = findNearestEnemy(player.position);
+        if (nearestEnemy) {
+          const dx = nearestEnemy.position.x - player.position.x;
+          const dy = nearestEnemy.position.y - player.position.y;
+          const magnitude = Math.sqrt(dx * dx + dy * dy);
+          const velocity = { x: (dx/magnitude) * player.projectileSpeed, y: (dy/magnitude) * player.projectileSpeed };
+          
+          setProjectiles(projs => [...projs, {
+            id: `proj-${currentTime}`,
+            position: {...player.position},
+            velocity,
+            damage: player.attackDamage
+          }]);
+          setLastAttackTime(currentTime);
+        }
+      }
+
+      // Enemy Spawning
+      if (Math.random() < 0.01 + survivalTime / 1000) { // Increase spawn rate over time
+          const side = Math.floor(Math.random() * 4);
+          let position;
+          switch(side) {
+              case 0: position = { x: Math.random() * ARENA_WIDTH, y: -20 }; break; // Top
+              case 1: position = { x: ARENA_WIDTH + 20, y: Math.random() * ARENA_HEIGHT }; break; // Right
+              case 2: position = { x: Math.random() * ARENA_WIDTH, y: ARENA_HEIGHT + 20 }; break; // Bottom
+              default: position = { x: -20, y: Math.random() * ARENA_HEIGHT }; break; // Left
+          }
+          const health = 20 + Math.floor(survivalTime / 10);
+          setEnemies(e => [...e, {id: `enemy-${currentTime}`, position, isAlive: true, health }]);
+      }
+      
+      // Update Projectiles & Check Collision
+      let hitEnemies: Record<string, number> = {};
+      setProjectiles(projs => projs.filter(p => {
+        p.position.x += p.velocity.x * deltaTime;
+        p.position.y += p.velocity.y * deltaTime;
+
+        const hitEnemy = enemies.find(e => {
+            const dist = Math.hypot(p.position.x - e.position.x, p.position.y - e.position.y);
+            return e.isAlive && dist < 15;
+        });
+
+        if (hitEnemy) {
+            hitEnemies[hitEnemy.id] = (hitEnemies[hitEnemy.id] || 0) + p.damage;
+            return false;
+        }
+
+        return p.position.x > -10 && p.position.x < ARENA_WIDTH + 10 && p.position.y > -10 && p.position.y < ARENA_HEIGHT + 10;
+      }));
+
+      // Update Enemies
+      let newOrbs: ExperienceOrb[] = [];
+      setEnemies(es => es.map(e => {
+          if (!e.isAlive) return e;
+          if (hitEnemies[e.id]) {
+              e.health -= hitEnemies[e.id];
+              if (e.health <= 0) {
+                  e.isAlive = false;
+                  newOrbs.push({ id: `orb-${currentTime}-${e.id}`, position: e.position, value: 10 });
+                  return e;
+              }
+          }
+
+          // Move towards player
+          const dx = player.position.x - e.position.x;
+          const dy = player.position.y - e.position.y;
+          const dist = Math.hypot(dx, dy);
+          const enemySpeed = 60 + survivalTime / 10;
+          if (dist > 1) {
+              e.position.x += (dx / dist) * enemySpeed * deltaTime;
+              e.position.y += (dy / dist) * enemySpeed * deltaTime;
+          }
+
+          // Check player collision
+          if (dist < 20 && player.isAlive) {
+            setPlayer(p => {
+              if (!p.isAlive) return p;
+              const newLives = p.lives -1;
+              if (newLives <= 0) handleGameOver();
+              return {...p, lives: newLives, isAlive: newLives > 0, position: INITIAL_PLAYER_STATE.position };
+            });
+          }
+          return e;
+      }).filter(e => e.isAlive || Date.now() - currentTime < 500)); // Keep dead enemies for a moment for effects
+      
+      if(newOrbs.length > 0) setOrbs(os => [...os, ...newOrbs]);
+
+      // Collect Orbs
+      setOrbs(orbs => orbs.filter(orb => {
+          const dist = Math.hypot(player.position.x - orb.position.x, player.position.y - orb.position.y);
+          if (dist < 25) {
+              setPlayer(p => {
+                  const newXp = p.xp + orb.value;
+                  const xpNeeded = XP_PER_LEVEL[p.level] ?? Infinity;
+                  if (newXp >= xpNeeded) {
+                    setAvailableUpgrades(getThreeRandomUpgrades());
+                    setGameStatus('LEVEL_UP');
+                    return {...p, level: p.level + 1, xp: newXp };
+                  }
+                  return {...p, xp: newXp};
+              });
+              return false;
+          }
+          // Magnetism effect
+          if(dist < 80) {
+              const dx = player.position.x - orb.position.x;
+              const dy = player.position.y - orb.position.y;
+              orb.position.x += (dx/dist) * 200 * deltaTime;
+              orb.position.y += (dy/dist) * 200 * deltaTime;
+          }
+          return true;
+      }));
+
+      if(gameStatus === "PLAYING") requestAnimationFrame(gameLoop);
     };
 
-    const aiInterval = setInterval(think, AI_THINK_INTERVAL);
-    return () => clearInterval(aiInterval);
+    const animationFrameId = requestAnimationFrame(gameLoop);
+    return () => cancelAnimationFrame(animationFrameId);
 
-  }, [gameStatus, player.position, enemies, grid, bombs, gridWidth, gridHeight, lastAiThinkTime, toast]);
+  }, [gameStatus, keys, player, lastAttackTime, survivalTime, handleGameOver]);
 
   // Keyboard controls
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameStatus !== "PLAYING") return;
-      
-      switch (e.key) {
-        case "ArrowUp": handlePlayerMove(0, -1); break;
-        case "ArrowDown": handlePlayerMove(0, 1); break;
-        case "ArrowLeft": handlePlayerMove(-1, 0); break;
-        case "ArrowRight": handlePlayerMove(1, 0); break;
-        case " ": e.preventDefault(); plantBomb(); break;
-      }
-    };
+    const handleKeyDown = (e: KeyboardEvent) => setKeys(prev => ({...prev, [e.key]: true}));
+    const handleKeyUp = (e: KeyboardEvent) => setKeys(prev => ({...prev, [e.key]: false}));
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePlayerMove, plantBomb, gameStatus]);
-
-
-  const renderCellContent = (cell: CellType, x: number, y: number) => {
-    const key = `${x}-${y}`;
-    const explosion = explosions.find(e => e.position.x === x && e.position.y === y);
-    if(explosion) return <ExplosionPixelIcon key={`exp-${key}`} className="w-full h-full text-orange-500 animate-explode" />;
-    
-    const bomb = bombs.find(b => b.position.x === x && b.position.y === y);
-    if(bomb) return <BombPixelIcon key={`bomb-${key}`} className="w-full h-full text-slate-800 animate-pulse-bomb" />;
-
-    switch (cell) {
-      case CellType.SOFT_OBSTACLE: return <SoftObstacleIcon key={`soft-${key}`} className="w-full h-full" />;
-      case CellType.HARD_OBSTACLE: return <HardObstacleIcon key={`hard-${key}`} className="w-full h-full" />;
-      case CellType.POWERUP_BOMB_RADIUS: return <PowerupBombRadiusIcon key={`p-br-${key}`} className="w-full h-full p-1" />;
-      case CellType.POWERUP_SPEED: return <PowerupSpeedIcon key={`p-s-${key}`} className="w-full h-full p-1 text-accent" />;
-      default: return null;
+    window.addEventListener("keyup", handleKeyUp);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
     }
-  };
+  }, []);
 
-  if (gameStatus === "LOBBY") {
-    return (
-        <div className="text-center">
-            <h1 className="text-4xl font-bold mb-8">Ready to Blast?</h1>
-            <div className="flex gap-4 justify-center">
-                <Button size="lg" onClick={startGame} disabled={isUserLoading}>
-                  {isUserLoading ? "Loading..." : "Start Game"}
-                </Button>
-                <Button size="lg" variant="outline" onClick={() => setIsHowToPlayOpen(true)}>How to Play</Button>
+  const renderContent = () => {
+    switch (gameStatus) {
+      case 'LOBBY':
+        return (
+          <div className="text-center absolute inset-0 flex flex-col justify-center items-center bg-background/80">
+              <h1 className="text-4xl font-bold mb-8">Ready to Survive?</h1>
+              <div className="flex gap-4 justify-center">
+                  <Button size="lg" onClick={startGame} disabled={isUserLoading}>
+                    {isUserLoading ? "Loading..." : "Start Game"}
+                  </Button>
+                  <Button size="lg" variant="outline" onClick={() => setIsHowToPlayOpen(true)}>How to Play</Button>
+              </div>
+              <HowToPlayDialog isOpen={isHowToPlayOpen} onOpenChange={setIsHowToPlayOpen} />
+          </div>
+        );
+      case 'LEVEL_UP':
+        return (
+          <div className="absolute inset-0 bg-background/90 z-20 flex flex-col items-center justify-center">
+            <h2 className="text-4xl font-bold mb-2 text-primary">Level Up!</h2>
+            <p className="text-muted-foreground mb-8">Choose your upgrade:</p>
+            <div className="flex flex-col md:flex-row gap-4">
+              {availableUpgrades.map(upgrade => (
+                <Card key={upgrade.id} className="w-64 hover:border-primary cursor-pointer transition-all" onClick={() => chooseUpgrade(upgrade)}>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                           {upgrade.id.includes('attack') && <Zap className="text-accent"/>}
+                           {upgrade.id.includes('speed') && <ZapIcon className="text-accent"/>}
+                           {upgrade.title}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-muted-foreground">{upgrade.description}</p>
+                    </CardContent>
+                </Card>
+              ))}
             </div>
-            <HowToPlayDialog isOpen={isHowToPlayOpen} onOpenChange={setIsHowToPlayOpen} />
-        </div>
-    )
+          </div>
+        );
+      case 'GAME_OVER':
+        return <GameOverDialog isOpen={true} score={survivalTime} onRestart={startGame} />;
+      default:
+        return null;
+    }
   }
+
 
   return (
     <div className="flex flex-col items-center gap-4">
         <Card className="p-4 w-full max-w-lg">
             <CardContent className="flex justify-between items-center p-0">
-                <div className="font-bold text-xl">Score: {score}</div>
-                <div className="font-bold text-xl">Level: {level + 1}</div>
+                <div className="font-bold text-xl tabular-nums">Time: {formatTime(survivalTime)}</div>
                 <div className="flex items-center gap-2 font-bold text-xl">
                     <Heart className="text-red-500"/> {player.lives}
                 </div>
             </CardContent>
+             <div className="mt-2 space-y-1">
+                <div className="flex items-center justify-between text-sm font-medium">
+                    <span className="flex items-center gap-1"><ChevronsUp className="w-4 h-4" /> Level {player.level}</span>
+                    <span>{Math.floor(player.xp)} / {xpToNextLevel} XP</span>
+                </div>
+                <Progress value={((player.xp - currentLevelXp) / (xpToNextLevel - currentLevelXp)) * 100} />
+            </div>
         </Card>
 
         <div
-            className="relative bg-black/5 border border-border"
+            className="relative bg-grid-pattern border-2 border-primary shadow-lg overflow-hidden"
             style={{
-                width: gridWidth * CELL_SIZE,
-                height: gridHeight * CELL_SIZE,
-            }}
+                width: ARENA_WIDTH,
+                height: ARENA_HEIGHT,
+                background: 'hsl(var(--background))',
+                '--grid-color': 'hsl(var(--border))',
+                '--grid-size': '40px'
+            } as React.CSSProperties}
         >
-            {grid.map((row, y) => (
-            <div key={y} className="flex">
-                {row.map((cell, x) => (
-                <div
-                    key={`${x}-${y}`}
-                    className={cn(
-                        "flex items-center justify-center",
-                        "bg-background",
-                    )}
-                    style={{ width: CELL_SIZE, height: CELL_SIZE }}
-                >
-                  {renderCellContent(cell, x, y)}
-                </div>
-                ))}
-            </div>
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--grid-color)_1px,transparent_1px),linear-gradient(to_bottom,var(--grid-color)_1px,transparent_1px)] bg-[size:var(--grid-size)_var(--grid-size)] [mask-image:radial-gradient(ellipse_100%_100%_at_50%_50%,#000_70%,transparent_100%)]"></div>
+
+            {player.isAlive && <PlayerIcon style={{ left: player.position.x, top: player.position.y, transform: 'translate(-50%, -50%)', width: 24, height: 24 }} className="absolute text-primary" />}
+            
+            {enemies.map(enemy => enemy.isAlive && <EnemyIcon key={enemy.id} style={{ left: enemy.position.x, top: enemy.position.y, transform: 'translate(-50%, -50%)', width: 24, height: 24 }} className="absolute text-red-500" />)}
+
+            {projectiles.map(p => (
+                <div key={p.id} className="absolute rounded-full bg-accent" style={{ left: p.position.x, top: p.positiony, transform: 'translate(-50%, -50%)', width: 8, height: 8 }}></div>
+            ))}
+            
+             {orbs.map(orb => (
+                <div key={orb.id} className="absolute rounded-full bg-green-400 shadow-lg" style={{ left: orb.position.x, top: orb.position.y, transform: 'translate(-50%, -50%)', width: 10, height: 10, transition: 'all 0.2s linear' }}></div>
             ))}
 
-            {player.isAlive && <PlayerIcon style={{ left: player.position.x * CELL_SIZE, top: player.position.y * CELL_SIZE, width: CELL_SIZE, height: CELL_SIZE, transition: `all ${PLAYER_MOVE_COOLDOWN/1000}s linear` }} className="absolute p-1" />}
-            {enemies.map(enemy => enemy.isAlive && <EnemyIcon key={enemy.id} style={{ left: enemy.position.x * CELL_SIZE, top: enemy.position.y * CELL_SIZE, width: CELL_SIZE, height: CELL_SIZE, transition: `all ${ENEMY_MOVE_INTERVAL/1000}s linear` }} className="absolute p-1" />)}
+            {renderContent()}
         </div>
-        <GameOverDialog isOpen={gameStatus === 'GAME_OVER'} score={score} onRestart={restartGame} />
     </div>
   );
 }

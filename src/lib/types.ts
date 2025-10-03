@@ -1,12 +1,6 @@
 export enum CellType {
   EMPTY = 0,
-  SOFT_OBSTACLE = 1,
-  HARD_OBSTACLE = 2,
-  BOMB = 3,
-  EXPLOSION = 4,
-  POWERUP_BOMB_RADIUS = 5,
-  POWERUP_SPEED = 6,
-  POWERUP_REMOTE_DETONATION = 7,
+  // Obstacles are removed for now in the new game mode
 }
 
 export type Grid = CellType[][];
@@ -19,29 +13,40 @@ export type Position = {
 export type Player = {
   position: Position;
   speed: number;
-  bombRadius: number;
-  hasRemoteDetonation: boolean;
   lives: number;
   isAlive: boolean;
+  level: number;
+  xp: number;
+  attackSpeed: number; // Attacks per second
+  attackDamage: number;
+  projectileSpeed: number;
 };
 
 export type Enemy = {
   id: string;
   position: Position;
   isAlive: boolean;
+  health: number;
 };
 
-export type Bomb = {
-  id: number;
+export type Projectile = {
+  id: string;
   position: Position;
-  radius: number;
-  timer: number;
+  velocity: Position;
+  damage: number;
 };
 
-export type Explosion = {
-  id: number;
+export type ExperienceOrb = {
+  id: string;
   position: Position;
-  timer: number;
-}
+  value: number;
+};
 
-export type GameStatus = 'LOBBY' | 'PLAYING' | 'LEVEL_CLEARED' | 'GAME_OVER';
+export type Upgrade = {
+  id: string;
+  title: string;
+  description: string;
+  apply: (player: Player) => Player;
+};
+
+export type GameStatus = 'LOBBY' | 'PLAYING' | 'LEVEL_UP' | 'GAME_OVER';

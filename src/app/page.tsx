@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import Link from "next/link";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { BombIcon, Gamepad2, Trophy } from "lucide-react";
+import { Gamepad2, Trophy, Zap, Shield, Swords } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Home() {
@@ -24,20 +24,20 @@ export default function Home() {
           }
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
             <h1 className="text-5xl md:text-7xl lg:text-8xl font-headline font-bold text-white drop-shadow-lg">
-              BlastGrid
+              Grid Survival
             </h1>
           </div>
         </div>
 
         <p className="mt-4 max-w-2xl mx-auto text-xl text-foreground/80">
-          Navigate the grid, plant bombs, and outsmart your enemies in this retro-inspired arcade battle!
+          Dodge endless hordes of enemies, level up your skills, and survive as long as you can in this addictive arcade shooter!
         </p>
 
         <div className="mt-10 flex justify-center gap-4">
           <Link href="/play" passHref>
             <Button size="lg" className="text-lg px-8 py-6">
               <Gamepad2 className="mr-2 h-6 w-6" />
-              Start New Game
+              Start Surviving
             </Button>
           </Link>
           <Link href="/leaderboard" passHref>
@@ -52,39 +52,39 @@ export default function Home() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <BombIcon className="text-primary"/>
-                Strategic Gameplay
+                <Zap className="text-primary"/>
+                Endless Action
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Use bombs to clear paths and trap your foes. Every move counts!
+                Enemies swarm from all directions. Your only goal is to survive.
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                Power-Ups
+                <Swords className="text-primary"/>
+                Automatic Combat
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Collect power-ups to increase your bomb's blast radius, your speed, and more.
+                Your character attacks automatically, freeing you to focus on movement and strategy.
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary"><path d="M13 10h3.5"/><path d="M10 10v7.5"/><path d="M7.5 10H5"/><path d="M10 10c0-1.25.625-2.5 2.5-2.5S15 8.75 15 10c0 1.25-.625 2.5-2.5 2.5h-5c-1.25 0-2.5-.625-2.5-2.5S6.25 5 7.5 5c1.563 0 2.5 1.25 2.5 2.5v2.5"/></svg>
-                AI Enemies
+                <Shield className="text-primary"/>
+                Evolve Your Power
               </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Face off against adaptive AI enemies that will hunt you down.
+                Collect XP from fallen foes to level up and choose powerful new upgrades.
               </p>
             </CardContent>
           </Card>

@@ -13,10 +13,12 @@ import { Trophy } from "lucide-react";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatTime } from "@/lib/utils";
 
 type Score = {
   userId: string;
-  totalScore: number;
+  totalScore: number; // This is time survived in seconds
+  level: number;
   createdAt: {
     seconds: number;
     nanoseconds: number;
@@ -44,14 +46,14 @@ export default function LeaderboardPage() {
           Global Leaderboard
         </h1>
         <p className="text-xl text-muted-foreground mt-2">
-          See who is the ultimate BlastGrid champion!
+          Who can survive the longest against the horde?
         </p>
       </div>
 
       <Card className="max-w-4xl mx-auto shadow-lg">
         <CardHeader className="flex flex-row items-center gap-4">
           <Trophy className="w-8 h-8 text-yellow-500" />
-          <CardTitle className="text-2xl">Top 10 Players</CardTitle>
+          <CardTitle className="text-2xl">Top 10 Survivors</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -59,7 +61,8 @@ export default function LeaderboardPage() {
               <TableRow>
                 <TableHead className="w-[100px] text-center">Rank</TableHead>
                 <TableHead>Player</TableHead>
-                <TableHead className="text-right">Score</TableHead>
+                <TableHead className="text-center">Level Reached</TableHead>
+                <TableHead className="text-right">Time Survived</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -72,6 +75,9 @@ export default function LeaderboardPage() {
                     <TableCell>
                       <Skeleton className="h-6 w-3/4" />
                     </TableCell>
+                    <TableCell className="text-center">
+                      <Skeleton className="h-6 w-1/2 mx-auto" />
+                    </TableCell>
                     <TableCell className="text-right">
                       <Skeleton className="h-6 w-1/2 ml-auto" />
                     </TableCell>
@@ -79,8 +85,8 @@ export default function LeaderboardPage() {
                 ))}
               {!isLoading && scores && scores.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                    No scores submitted yet. Be the first!
+                  <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
+                    No scores submitted yet. Be the first survivor!
                   </TableCell>
                 </TableRow>
               )}
@@ -88,8 +94,9 @@ export default function LeaderboardPage() {
                 <TableRow key={score.id} className="font-medium">
                   <TableCell className="text-center text-lg">{index + 1}</TableCell>
                   <TableCell className="text-lg truncate max-w-[150px]">{`Player ${score.userId.substring(0, 6)}`}</TableCell>
-                  <TableCell className="text-right text-lg">
-                    {score.totalScore.toLocaleString()}
+                  <TableCell className="text-center text-lg">{score.level}</TableCell>
+                  <TableCell className="text-right text-lg tabular-nums">
+                    {formatTime(score.totalScore)}
                   </TableCell>
                 </TableRow>
               ))}

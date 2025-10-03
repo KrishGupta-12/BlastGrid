@@ -9,10 +9,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "./ui/button";
 import Link from "next/link";
+import { formatTime } from "@/lib/utils";
 
 type GameOverDialogProps = {
   isOpen: boolean;
-  score: number;
+  score: number; // Score is now time survived in seconds
   onRestart: () => void;
 };
 
@@ -23,11 +24,15 @@ export function GameOverDialog({ isOpen, score, onRestart }: GameOverDialogProps
         <AlertDialogHeader>
           <AlertDialogTitle className="text-3xl font-bold text-center">Game Over</AlertDialogTitle>
           <AlertDialogDescription className="text-center text-lg">
-            You scored {score.toLocaleString()} points!
+            You survived for:
+            <p className="text-2xl font-bold text-primary">{formatTime(score)}</p>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:justify-center gap-2">
           <Button variant="secondary" asChild>
+            <Link href="/leaderboard">View Leaderboard</Link>
+          </Button>
+          <Button variant="outline" asChild>
             <Link href="/">Return to Menu</Link>
           </Button>
           <AlertDialogAction onClick={onRestart}>Play Again</AlertDialogAction>

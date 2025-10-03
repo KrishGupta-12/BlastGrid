@@ -8,8 +8,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BombIcon, VenetianMask, Zap } from "lucide-react";
-import { PowerupBombRadiusIcon, PowerupSpeedIcon, SoftObstacleIcon } from "./icons";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star, VenetianMask, Mouse } from "lucide-react";
 
 type HowToPlayDialogProps = {
   isOpen: boolean;
@@ -21,16 +20,16 @@ export function HowToPlayDialog({ isOpen, onOpenChange }: HowToPlayDialogProps) 
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-3xl font-bold text-center">How to Play BlastGrid</DialogTitle>
+          <DialogTitle className="text-3xl font-bold text-center">How to Play</DialogTitle>
           <DialogDescription className="text-center text-lg">
-            Your guide to becoming a grid-blasting champion!
+            Your guide to surviving the horde!
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4 text-sm md:text-base">
             <div>
                 <h3 className="font-bold text-lg mb-2">Objective</h3>
-                <p>The goal is to defeat all enemies (<VenetianMask className="inline h-5 w-5 text-red-500"/>) on the screen to advance to the next level. Be careful, your own bombs can hurt you!</p>
+                <p>Survive as long as you can against endless waves of enemies (<VenetianMask className="inline h-5 w-5 text-red-500"/>). Your character will attack automatically.</p>
             </div>
 
             <div>
@@ -43,29 +42,25 @@ export function HowToPlayDialog({ isOpen, onOpenChange }: HowToPlayDialogProps) 
                             <span className="p-1 border rounded-md"><ArrowLeft /></span>
                             <span className="p-1 border rounded-md"><ArrowRight /></span>
                         </div>
-                        <span>Use the <strong>Arrow Keys</strong> to move your character around the grid.</span>
+                        <span>Use <strong>Arrow Keys</strong> or <strong>WASD</strong> to move.</span>
                     </li>
-                    <li className="flex items-center gap-2">
-                        <span className="p-2 border rounded-md font-mono text-sm">SPACE</span>
-                        <span>Press the <strong>Spacebar</strong> to plant a bomb (<BombIcon className="inline h-5 w-5"/>).</span>
+                     <li className="flex items-center gap-2">
+                        <Mouse className="w-8 h-8 p-1 border rounded-md"/>
+                        <span>Focus on dodging! Your character aims and shoots on its own.</span>
                     </li>
                 </ul>
             </div>
 
              <div>
-                <h3 className="font-bold text-lg mb-2">Gameplay Elements</h3>
+                <h3 className="font-bold text-lg mb-2">Progression</h3>
                 <ul className="space-y-2">
                     <li className="flex items-center gap-2">
-                       <SoftObstacleIcon className="w-8 h-8"/>
-                       <span><strong>Soft Obstacles:</strong> These can be destroyed by bombs to clear a path. They might drop power-ups!</span>
+                       <Star className="w-6 h-6 text-green-400"/>
+                       <span>Defeated enemies drop <strong>XP orbs</strong>. Collect them to level up.</span>
                     </li>
                      <li className="flex items-center gap-2">
-                       <PowerupBombRadiusIcon className="w-8 h-8 text-accent"/>
-                       <span><strong>Blast Power-up:</strong> Increases the explosion radius of your bombs.</span>
-                    </li>
-                     <li className="flex items-center gap-2">
-                        <PowerupSpeedIcon className="w-8 h-8 text-accent" />
-                       <span><strong>Speed Power-up:</strong> Makes you move faster across the grid.</span>
+                        <ChevronsUp className="w-6 h-6 text-primary"/>
+                       <span>When you <strong>level up</strong>, you get to choose one of three random upgrades to become more powerful.</span>
                     </li>
                 </ul>
             </div>
@@ -73,7 +68,7 @@ export function HowToPlayDialog({ isOpen, onOpenChange }: HowToPlayDialogProps) 
 
         <DialogFooter className="sm:justify-center">
             <DialogClose asChild>
-                <Button>Got it!</Button>
+                <Button>Let's Go!</Button>
             </DialogClose>
         </DialogFooter>
       </DialogContent>

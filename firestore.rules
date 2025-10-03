@@ -2,54 +2,57 @@
  * @fileoverview Firestore Security Rules for BlastGrid.
  *
  * Core Philosophy:
- * This ruleset enforces a user-ownership model for user profiles, while allowing public read access to match and score data for leaderboard functionality.
+ * This ruleset prioritizes data privacy and authorization independence in BlastGrid.
+ * It uses a combination of ownership-based and role-based access control to secure different parts of the application.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles. Access is restricted to the owning user.
- * - /matches/{matchId}: Stores match details. Publicly readable.
- * - /scores/{scoreId}: Stores score data. Publicly readable.
+ * - `/users/{userId}`: Stores private user profile information. Only the authenticated user can read/write their own data.
+ * - `/matches/{matchId}`: Stores publicly readable match data.
+ * - `/scores/{scoreId}`: Stores publicly readable score data.
  *
  * Key Security Decisions:
- * - User profiles are private and only accessible by the owning user.
- * - Match and score data is publicly readable to facilitate leaderboards.
+ * - User listing is disallowed.
+ * - Public read access is granted to the `/matches` and `/scores` collections to support global leaderboards and game history.
+ * - Strict ownership is enforced for user profiles in `/users/{userId}`.
  *
  * Denormalization for Authorization:
- *  N/A - No denormalization is required for this ruleset.
+ * - The `Score` entity contains a `userId` field, which is used to tie the score to a specific user. This enables efficient security rules without needing additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile data.
+     * @description Enforces strict ownership for user profiles.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' can create their profile if authenticated as 'user123'.
-     * @deny (create) User with ID 'user456' cannot create a profile for 'user123'.
-     * @allow (get) User with ID 'user123' can read their own profile.
-     * @deny (get) User with ID 'user456' cannot read the profile of 'user123'.
-     * @allow (update) User with ID 'user123' can update their own profile.
-     * @deny (update) User with ID 'user456' cannot update the profile of 'user123'.
-     * @allow (delete) User with ID 'user123' can delete their own profile.
-     * @deny (delete) User with ID 'user456' cannot delete the profile of 'user123'.
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) - Authenticated user with UID 'user123' can create their own profile at /users/user123.
+     * @allow (get, update, delete) - Authenticated user with UID 'user123' can read, update, or delete their own profile at /users/user123.
+     * @deny (create) - Authenticated user with UID 'user123' cannot create a profile at /users/anotherUser.
+     * @deny (get, update, delete) - Authenticated user with UID 'user123' cannot read, update, or delete another user's profile at /users/anotherUser.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow get: if isSignedIn() && isOwner(userId);
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isOwner(userId);
+      allow delete: if isSignedIn() && isOwner(userId);
     }
 
     /**
-     * @description Controls access to match data.
+     * @description Allows public read access to match data, with no write access.
      * @path /matches/{matchId}
-     * @allow (get) Any user can read match data.
-     * @allow (list) Any user can list match data.
-     * @deny (create) No user can create match data through the client.
-     * @deny (update) No user can update match data through the client.
-     * @deny (delete) No user can delete match data through the client.
-     * @principle Allows public read access to match data, while restricting write access.
+     * @allow (get, list) - Any user (authenticated or not) can read any match data.
+     * @deny (create, update, delete) - No user can create, update, or delete match data via client.
+     * @principle Public read access with owner-only writes (backend only).
      */
     match /matches/{matchId} {
       allow get, list: if true;
@@ -59,33 +62,24 @@ service cloud.firestore {
     }
 
     /**
-     * @description Controls access to score data.
+     * @description Allows public read access to score data. Only authenticated users can create scores for themselves.
      * @path /scores/{scoreId}
-     * @allow (get) Any user can read score data.
-     * @allow (list) Any user can list score data.
-     * @deny (create) No user can create score data through the client.
-     * @deny (update) No user can update score data through the client.
-     * @deny (delete) No user can delete score data through the client.
-     * @principle Allows public read access to score data, while restricting write access.
+     * @allow (get, list) - Any user can read any score data.
+     * @allow (create) - Any authenticated user can create a score, providing that the `userId` matches their own UID.
+     * @deny (create) - An authenticated user cannot create a score for another user (mismatched userId).
+     * @deny (update, delete) - No user can update or delete existing score data.
+     * @principle Public read, owner-based create.
      */
     match /scores/{scoreId} {
+
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
       allow get, list: if true;
-      allow create: if false;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if false;
       allow delete: if false;
     }
-  }
-
-  // Helper functions
-  function isSignedIn() {
-    return request.auth != null;
-  }
-
-  function isOwner(userId) {
-    return request.auth.uid == userId;
-  }
-
-  function isExistingOwner(userId) {
-    return isOwner(userId) && resource != null;
   }
 }

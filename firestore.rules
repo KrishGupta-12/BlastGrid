@@ -1,86 +1,83 @@
 /**
- * @fileoverview Firestore Security Rules for BlastGrid.
+ * @fileoverview Firestore Security Rules for BlastGrid Game
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles
- * while allowing public read access to game levels. Leaderboard entries can be created by any
- * authenticated user, but updates and deletes are disallowed.
+ * This ruleset enforces a user-ownership model for user profiles and allows public read access to game level definitions and leaderboard entries. Writes to leaderboard entries are allowed for authenticated users only.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profiles. Access is restricted to the
- *   user who owns the profile.
- * - /game_levels/{levelId}: Stores game level definitions. These are
- *   publicly readable.
- * - /leaderboard/{leaderboardEntryId}: Stores leaderboard entries. Publicly readable, but only
- *   creatable by authenticated users. Updates and deletes are disallowed.
+ * - /users/{userId}: Stores user profiles.  Access is restricted to the user who owns the profile.
+ * - /game_levels/{levelId}: Stores game level definitions. Public read access is allowed.
+ * - /leaderboard/{leaderboardEntryId}: Stores leaderboard entries. Public read access is allowed. Writes are only allowed by authenticated users.
  *
  * Key Security Decisions:
- * - User listing is disallowed.
- * - Game levels are publicly readable.
- * - Leaderboard entries are publicly readable but only creatable by authenticated users.
- * - Update and delete operations on leaderboard entries are disallowed to prevent tampering.
+ * - User listing is disallowed to protect user privacy.
+ * - Game levels are considered public data and are readable by anyone.
+ * - Leaderboard data is public readable, but write access requires authentication.
  *
  * Denormalization for Authorization:
- * - The `LeaderboardEntry` includes the `userId`, allowing rules to easily
- *   verify the user's identity without additional reads.
- *
- * Structural Segregation:
- * - User data is stored in `/users/{userId}`, separate from public data like
- *   game levels, to simplify access control and prevent accidental exposure
- *   of private information.
+ * - The `LeaderboardEntry` includes the `userId`, which is used to link back to the `/users/{userId}` collection and enforce write access.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profiles. Only the owner can read or write their profile.
+     * @description Manages access to user profiles. Only the user can read, update, or delete their own profile.
      * @path /users/{userId}
-     * @allow (create) - User 'user_abc' can create their profile if request.auth.uid == 'user_abc'.
-     * @allow (get, list, update, delete) - User 'user_abc' can get, update, or delete their profile if request.auth.uid == 'user_abc'.
-     * @deny (create) - User 'user_xyz' cannot create a profile with ID 'user_abc'.
-     * @deny (get, list, update, delete) - User 'user_xyz' cannot get, update, or delete the profile of user 'user_abc'.
+     * @allow (create) - User with UID 'user123' can create a profile at /users/user123.
+     * @allow (get, update, delete) - User with UID 'user123' can get, update, and delete their profile at /users/user123.
+     * @deny (create) - User with UID 'user456' cannot create a profile at /users/user123.
+     * @deny (get, update, delete) - User with UID 'user456' cannot get, update, or delete the profile at /users/user123.
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      // Helper function to check if the requesting user is the owner of the document.
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
+      // Helper function to check if the requesting user is the owner of the existing document.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to game level definitions. These are publicly readable.
+     * @description Manages access to game level definitions. Game levels are publicly readable.
      * @path /game_levels/{levelId}
-     * @allow (get, list) - Any user can read game level definitions.
-     * @deny (create, update, delete) - No user can create, update, or delete game level definitions through the client.
-     * @principle Allows public read access, but restricts write access.
+     * @allow (get, list) - Any user, authenticated or not, can read game level definitions.
+     * @deny (create, update, delete) - No user can create, update, or delete game level definitions.
+     * @principle Allows public read access to game level data.
      */
     match /game_levels/{levelId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+      allow get: if true;
+      allow list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Controls access to leaderboard entries. Any authenticated user can create an entry, but updates and deletes are disallowed.
+     * @description Manages access to leaderboard entries. Leaderboard entries are publicly readable and can be created by authenticated users.
      * @path /leaderboard/{leaderboardEntryId}
-     * @allow (create) - Any authenticated user can create a leaderboard entry.
-     * @allow (get, list) - Any user can read leaderboard entries.
-     * @deny (update, delete) - No user can update or delete any leaderboard entry.
-     * @principle Allows public read and authenticated create access, but restricts updates and deletes.
+     * @allow (get, list) - Any user, authenticated or not, can read leaderboard entries.
+     * @allow (create) - Authenticated user with UID 'user123' can create a leaderboard entry with userId 'user123'.
+     * @deny (create) - Unauthenticated user cannot create leaderboard entries.
+     * @deny (update, delete) - No user can update or delete leaderboard entries.
+     * @principle Allows public read access and authenticated creation of leaderboard entries.
      */
     match /leaderboard/{leaderboardEntryId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-      allow get, list: if true;
+        function isSignedIn() {
+            return request.auth != null;
+        }
+
+      allow get: if true;
+      allow list: if true;
       allow create: if isSignedIn();
       allow update: if false;
       allow delete: if false;

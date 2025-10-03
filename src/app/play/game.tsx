@@ -44,8 +44,8 @@ type Position = {
 type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'MASTER';
 
 const difficulties = {
-  EASY: { size: 6, bombs: 5 },
-  MEDIUM: { size: 9, bombs: 10 },
+  EASY: { size: 5, bombs: 5 },
+  MEDIUM: { size: 8, bombs: 10 },
   HARD: { size: 10, bombs: 15 },
   MASTER: { size: 12, bombs: 20 },
 };

@@ -3,71 +3,73 @@
  *
  * Core Philosophy:
  * This ruleset prioritizes user data protection while allowing public access to the leaderboard.
- * Users can only read/write their own data. The leaderboard is publicly readable, but only the application can create, update, or delete entries.
+ * Users have full control over their own data.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles.  The document ID is the Firebase auth UID.
- * - /leaderboard/{leaderboardEntryId}: Stores leaderboard entries with public read access.
+ * - /users/{userId}: Stores individual user profiles. The `userId` must match the Firebase Authentication UID.
+ * - /leaderboard/{leaderboardEntryId}: Stores global leaderboard entries.
  *
  * Key Security Decisions:
- * - Users can only manage their own profile data under /users/{userId}.
- * - Leaderboard reads are public.
- * - Leaderboard writes are restricted to authenticated users and must have a matching userId.
+ * - Leaderboard is publicly readable but only writeable with a valid `userId`.
+ * - Users can only manage their own profiles.
  *
  * Denormalization for Authorization:
- * - LeaderboardEntry includes `userId` to simplify ownership checks.
- *
- * Structural Segregation:
- * - User profiles are stored in a private collection (/users/{userId}), while leaderboard data is stored in a public collection (/leaderboard), thus, no need for boolean flags.
+ * The `LeaderboardEntry` includes the `userId` field to simplify write validation, ensuring that entries are associated with a valid user.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces access control for user profiles.
+     * @description Controls access to user profiles.
      * @path /users/{userId}
-     * @allow (create) - A user can create their own profile if the userId matches their auth.uid.
-     * @allow (get, list, update, delete) - A user can only access their own profile data.
-     * @deny (create) - A user cannot create a profile with a userId that doesn't match their auth.uid.
-     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     * @allow (create) User 'n33dzvewL0dCwS7Ohro81re2l6E3' can create their own profile.
+     * @allow (get, update, delete) User 'n33dzvewL0dCwS7Ohro81re2l6E3' can read, update, and delete their own profile.
+     * @deny (create) User 'n33dzvewL0dCwS7Ohro81re2l6E3' cannot create a profile with a different ID.
+     * @deny (get, update, delete) User 'otherUserId' cannot read, update, or delete User 'n33dzvewL0dCwS7Ohro81re2l6E3's profile.
+     * @principle Enforces document ownership for user profiles.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
-
       function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
+          return isOwner(userId) && resource != null;
       }
 
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow get, list: if isOwner(userId);
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Allows public read access to leaderboard entries, while restricting writes.
+     * @description Controls access to the global leaderboard.
      * @path /leaderboard/{leaderboardEntryId}
-     * @allow (get, list) - Anyone can read the leaderboard.
-     * @allow (create) - Authenticated users can create leaderboard entries with their userId.
-     * @deny (create, update, delete) - Only authenticated users can create leaderboard entries.
-     * @principle Allows public read access while enforcing authentication for writes.
+     * @allow (get, list) Anyone can read the leaderboard.
+     * @allow (create) User 'n33dzvewL0dCwS7Ohro81re2l6E3' can create a leaderboard entry with their own userId.
+     * @allow (update, delete) Only the user who created the leaderboard entry can update or delete it.
+     * @deny (create) User 'n33dzvewL0dCwS7Ohro81re2l6E3' cannot create a leaderboard entry with a different userId.
+     * @deny (update, delete) User 'otherUserId' cannot update or delete User 'n33dzvewL0dCwS7Ohro81re2l6E3's leaderboard entry.
+     * @principle Allows public read access to the leaderboard, but restricts write access to the entry owner.
      */
     match /leaderboard/{leaderboardEntryId} {
       function isSignedIn() {
         return request.auth != null;
       }
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+        function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+        }
 
-      allow get, list: if true;
+      allow get: if true;
+      allow list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if false;
-      allow delete: if false;
+      allow update: if isExistingOwner(resource.data.userId);
+      allow delete: if isExistingOwner(resource.data.userId);
     }
   }
 }

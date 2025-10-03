@@ -24,9 +24,11 @@ export function GameOverDialog({ isOpen, score, onRestart }: GameOverDialogProps
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="text-3xl font-bold text-center">Game Over</AlertDialogTitle>
-          <AlertDialogDescription className="text-center text-lg">
-            You survived for:
-            <div className="text-2xl font-bold text-primary">{formatTime(score)}</div>
+          <AlertDialogDescription asChild>
+            <div className="text-center text-lg">
+              You survived for:
+              <div className="text-2xl font-bold text-primary">{formatTime(score)}</div>
+            </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:justify-center gap-2">

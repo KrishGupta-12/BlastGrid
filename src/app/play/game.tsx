@@ -1,8 +1,7 @@
-
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Bomb, Flag, Smile, Frown, Meh, Trophy, TimerIcon } from 'lucide-react';
+import { Bomb, Flag, Smile, Frown, Meh, Trophy, TimerIcon, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -22,8 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useFirebase } from '@/firebase';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
+import { doc, updateDoc, setDoc } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type Cell = {
   hasBomb: boolean;
@@ -51,6 +51,34 @@ const difficulties = {
   MASTER: { size: 12, bombs: 20 },
 };
 
+type UserProfile = {
+  personalBests?: {
+    [key in Difficulty]?: number;
+  }
+}
+
+function PersonalBest({ difficulty }: { difficulty: Difficulty }) {
+    const { firestore, user } = useFirebase();
+  
+    const userDocRef = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'users', user.uid);
+    }, [firestore, user]);
+  
+    const { data: userProfile, isLoading } = useDoc<UserProfile>(userDocRef);
+
+    const bestTime = userProfile?.personalBests?.[difficulty];
+
+    return (
+        <div className="flex items-center gap-2 text-primary">
+            <Star className="w-5 h-5" />
+            <span className="font-mono text-xl">
+                {isLoading ? <Skeleton className="h-6 w-20" /> : (bestTime ? formatTime(bestTime) : '--:--')}
+            </span>
+        </div>
+    );
+}
+
 export default function Game() {
   const [difficulty, setDifficulty] = useState<Difficulty>('EASY');
   const [grid, setGrid] = useState<Grid>([]);
@@ -59,6 +87,13 @@ export default function Game() {
   const [timer, setTimer] = useState(0);
   const [isMouseDown, setIsMouseDown] = useState(false);
   const { firestore, user } = useFirebase();
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+
+  const { data: userProfile } = useDoc<UserProfile>(userDocRef);
 
   const { size: gridSize, bombs: bombCount } = useMemo(() => difficulties[difficulty], [difficulty]);
 
@@ -178,18 +213,19 @@ export default function Game() {
       setFlagsPlaced(bombCount);
       setGrid(finalGrid);
       
-      if(user && firestore) {
-        try {
-          const scoresCollection = collection(firestore, 'leaderboard');
-          await addDoc(scoresCollection, {
-            userId: user.uid,
-            username: user.displayName || user.email || 'Anonymous',
-            score: timer,
-            difficulty: difficulty,
-            createdAt: serverTimestamp(),
-          });
-        } catch (error) {
-           console.error("Error writing document: ", error);
+      if(user && firestore && userDocRef) {
+        const currentBest = userProfile?.personalBests?.[difficulty] ?? Infinity;
+        if (timer < currentBest) {
+            try {
+                await setDoc(userDocRef, {
+                    personalBests: {
+                        ...userProfile?.personalBests,
+                        [difficulty]: timer
+                    }
+                }, { merge: true });
+            } catch (error) {
+               console.error("Error updating personal best: ", error);
+            }
         }
       }
     }
@@ -287,33 +323,36 @@ export default function Game() {
   return (
     <div className="flex flex-col items-center gap-4 p-4">
       <div className="w-full max-w-max bg-card p-2 sm:p-4 rounded-lg border-4 border-muted shadow-lg">
-        <div className="flex justify-between items-center mb-4 gap-2 sm:gap-4">
+         <div className="flex justify-between items-center mb-4 gap-2 sm:gap-4">
+          <div className="flex flex-col gap-2">
             <Select onValueChange={(value: Difficulty) => setDifficulty(value)} defaultValue={difficulty} disabled={gameStatus === 'PLAYING'}>
               <SelectTrigger className="w-[110px] sm:w-[130px] font-mono">
                 <SelectValue placeholder="Difficulty" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="EASY">Easy ({difficulties['EASY'].bombs} bombs)</SelectItem>
-                <SelectItem value="MEDIUM">Medium ({difficulties['MEDIUM'].bombs} bombs)</SelectItem>
-                <SelectItem value="HARD">Hard ({difficulties['HARD'].bombs} bombs)</SelectItem>
-                <SelectItem value="MASTER">Master ({difficulties['MASTER'].bombs} bombs)</SelectItem>
+                <SelectItem value="EASY">Easy</SelectItem>
+                <SelectItem value="MEDIUM">Medium</SelectItem>
+                <SelectItem value="HARD">Hard</SelectItem>
+                <SelectItem value="MASTER">Master</SelectItem>
               </SelectContent>
             </Select>
+            {user && <PersonalBest difficulty={difficulty} />}
+          </div>
 
-            <Button size="icon" variant="ghost" onClick={restartGame} className="rounded-full w-12 h-12">
-                {getStatusIcon()}
-            </Button>
+          <Button size="icon" variant="ghost" onClick={restartGame} className="rounded-full w-12 h-12">
+              {getStatusIcon()}
+          </Button>
             
-            <div className="flex items-center gap-2 sm:gap-4">
-              <div className="flex items-center justify-center bg-black text-primary font-mono text-2xl sm:text-3xl p-2 rounded-md w-20 h-12 border-2 border-muted">
+          <div className="flex flex-col items-end gap-2">
+              <div className="flex items-center justify-center bg-black text-primary font-mono text-2xl sm:text-3xl p-2 rounded-md w-28 h-12 border-2 border-muted">
                 <TimerIcon className="w-4 h-4 sm:w-5 sm:h-5 mr-1" />
                 {String(Math.min(timer, 999)).padStart(3, '0')}
               </div>
-              <div className="flex items-center justify-center bg-black text-primary font-mono text-2xl sm:text-3xl p-2 rounded-md w-20 h-12 border-2 border-muted">
+              <div className="flex items-center justify-center bg-black text-primary font-mono text-2xl sm:text-3xl p-2 rounded-md w-28 h-12 border-2 border-muted">
                 <Flag className="w-4 h-4 sm:w-5 sm:h-5 mr-1" />
                 {String(bombCount - flagsPlaced).padStart(3, '0')}
               </div>
-            </div>
+          </div>
         </div>
         
         <div 
@@ -356,11 +395,11 @@ export default function Game() {
                     </AlertDialogTitle>
                     <div className="text-center text-lg text-muted-foreground pt-2">
                       {gameStatus === 'WON' ? (
-                        <>
+                        <div>
                           <p>You cleared the board in {formatTime(timer)}!</p>
-                          {user && <p className="text-sm mt-2">Your score has been submitted to the leaderboard.</p>}
-                          {!user && <p className="text-sm mt-2">Log in to submit your score to the leaderboard.</p>}
-                        </>
+                          {user && <p className="text-sm mt-2">Your score has been saved.</p>}
+                          {!user && <p className="text-sm mt-2">Log in to save your personal best scores.</p>}
+                        </div>
                       ) : <p>You clicked on a bomb!</p>}
                     </div>
                 </AlertDialogHeader>
@@ -372,5 +411,3 @@ export default function Game() {
     </div>
   );
 }
-
-    

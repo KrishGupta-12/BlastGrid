@@ -6,14 +6,6 @@
       "type": "object",
       "description": "Represents a user in the BlastGrid game.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the User entity."
-        },
-        "googleId": {
-          "type": "string",
-          "description": "Google ID of the user for Firebase Authentication."
-        },
         "username": {
           "type": "string",
           "description": "User's display name."
@@ -22,11 +14,19 @@
           "type": "string",
           "description": "User's email address.",
           "format": "email"
+        },
+        "personalBests": {
+            "type": "object",
+            "description": "User's best times for each difficulty level.",
+            "properties": {
+                "EASY": { "type": "number" },
+                "MEDIUM": { "type": "number" },
+                "HARD": { "type": "number" },
+                "MASTER": { "type": "number" }
+            }
         }
       },
       "required": [
-        "id",
-        "googleId",
         "username",
         "email"
       ]
@@ -65,47 +65,6 @@
         "numberOfBombs",
         "enemyCount"
       ]
-    },
-    "LeaderboardEntry": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "LeaderboardEntry",
-      "type": "object",
-      "description": "Represents an entry in the global leaderboard.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the LeaderboardEntry entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N LeaderboardEntry)"
-        },
-        "username": {
-          "type": "string",
-          "description": "The player's username at the time of scoring."
-        },
-        "score": {
-          "type": "number",
-          "description": "The player's time in seconds."
-        },
-        "difficulty": {
-          "type": "string",
-          "description": "The difficulty level played.",
-          "enum": ["EASY", "MEDIUM", "HARD", "MASTER"]
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "The timestamp when the score was achieved.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "userId",
-        "username",
-        "score",
-        "difficulty",
-        "createdAt"
-      ]
     }
   },
   "auth": {
@@ -128,22 +87,6 @@
             {
               "name": "userId",
               "description": "The Firebase UID of the user."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/leaderboard/{leaderboardEntryId}",
-        "definition": {
-          "entityName": "LeaderboardEntry",
-          "schema": {
-            "$ref": "#/backend/entities/LeaderboardEntry"
-          },
-          "description": "Stores leaderboard entries, including the user's ID, score, and timestamp.",
-          "params": [
-            {
-              "name": "leaderboardEntryId",
-              "description": "Unique identifier for the leaderboard entry."
             }
           ]
         }

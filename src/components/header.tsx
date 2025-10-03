@@ -1,27 +1,13 @@
-
 "use client";
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, BombIcon, User, LogOut } from "lucide-react";
+import { Menu, BombIcon, LogOut } from "lucide-react";
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from "@/lib/utils";
 import { useUser } from "@/firebase";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { getAuth, signOut } from "firebase/auth";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
-
-const navLinks = [
-  { href: "/leaderboard", label: "Leaderboard" },
-];
 
 export function Header() {
   const pathname = usePathname();
@@ -34,15 +20,9 @@ export function Header() {
     router.push('/');
   };
   
-  const getInitials = (name: string | null | undefined) => {
-    if (!name) return "?";
-    const names = name.split(' ');
-    if (names.length > 1) {
-      return names[0][0] + names[names.length - 1][0];
-    }
-    return name.slice(0, 2);
-  }
-
+  const navLinks = [
+    // Leaderboard link removed
+  ];
 
   const NavLinks = ({ className }: { className?: string }) => (
     <nav className={cn("flex items-center gap-4 lg:gap-6", className)}>

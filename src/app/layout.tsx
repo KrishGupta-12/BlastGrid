@@ -2,11 +2,10 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { Header } from '@/components/header';
-import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
   title: 'BlastGrid',
-  description: 'A retro Bomberman-style grid battle game.',
+  description: 'A retro-style bomb finding game.',
 };
 
 export default function RootLayout({
@@ -22,13 +21,11 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased min-h-screen bg-background flex flex-col">
-        <FirebaseClientProvider>
-          <Header />
-          <main className="flex-grow">
-            {children}
-          </main>
-          <Toaster />
-        </FirebaseClientProvider>
+        <Header />
+        <main className="flex-grow">
+          {children}
+        </main>
+        <Toaster />
       </body>
     </html>
   );

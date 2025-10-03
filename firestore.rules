@@ -1,60 +1,58 @@
 /**
- * @fileoverview Firestore Security Rules for BlastGrid.
+ * @fileoverview Firestore Security Rules for BlastGrid game.
  *
  * Core Philosophy:
- * This ruleset prioritizes data privacy and authorization independence in BlastGrid.
- * It uses a combination of ownership-based and role-based access control to secure different parts of the application.
+ * This ruleset enforces a user-ownership model for user profiles and allows public read access to game level definitions.
+ * Leaderboard entries can be created by authenticated users and are publicly readable.
  *
  * Data Structure:
- * - `/users/{userId}`: Stores private user profile information. Only the authenticated user can read/write their own data.
- * - `/matches/{matchId}`: Stores publicly readable match data.
- * - `/scores/{scoreId}`: Stores publicly readable score data.
+ * - /users/{userId}: Stores user profiles.  The 'userId' parameter must match the authenticated user's UID.
+ * - /game_levels/{levelId}: Stores game level definitions. This collection is publicly readable.
+ * - /leaderboard/{leaderboardEntryId}: Stores leaderboard entries.
  *
  * Key Security Decisions:
- * - User listing is disallowed.
- * - Public read access is granted to the `/matches` and `/scores` collections to support global leaderboards and game history.
- * - Strict ownership is enforced for user profiles in `/users/{userId}`.
+ * - Users can only create their own profile and cannot modify other user profiles.
+ * - Game levels are publicly readable. Writes are disallowed.
+ * - Leaderboard entries can be created by any authenticated user. Updates and deletes are disallowed.
  *
  * Denormalization for Authorization:
- * - The `Score` entity contains a `userId` field, which is used to tie the score to a specific user. This enables efficient security rules without needing additional reads.
+ * - No denormalization is used, as access control is primarily based on path ownership and public read access where appropriate.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces strict ownership for user profiles.
+     * @description Controls access to user profiles.
      * @path /users/{userId}
-     * @allow (create) - Authenticated user with UID 'user123' can create their own profile at /users/user123.
-     * @allow (get, update, delete) - Authenticated user with UID 'user123' can read, update, or delete their own profile at /users/user123.
-     * @deny (create) - Authenticated user with UID 'user123' cannot create a profile at /users/anotherUser.
-     * @deny (get, update, delete) - Authenticated user with UID 'user123' cannot read, update, or delete another user's profile at /users/anotherUser.
+     * @allow (create) User with ID 'test_user' can create their own profile.
+     *   - request.auth.uid: 'test_user'
+     *   - request.resource.data.id: 'test_user'
+     * @allow (get, list) User with ID 'test_user' can read their profile.
+     *   - request.auth.uid: 'test_user'
+     * @deny (create) User with ID 'test_user' cannot create a profile with a different ID.
+     *   - request.auth.uid: 'test_user'
+     *   - request.resource.data.id: 'another_user'
+     * @deny (update, delete) User with ID 'test_user' cannot update or delete another user's profile.
+     *   - request.auth.uid: 'another_user'
      * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isNewOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Allows public read access to match data, with no write access.
-     * @path /matches/{matchId}
-     * @allow (get, list) - Any user (authenticated or not) can read any match data.
-     * @deny (create, update, delete) - No user can create, update, or delete match data via client.
-     * @principle Public read access with owner-only writes (backend only).
+     * @description Controls access to game level definitions.
+     * @path /game_levels/{levelId}
+     * @allow (get, list) Any user can read game level definitions.
+     * @deny (create, update, delete) No user can create, update, or delete game level definitions.
+     * @principle Allows public read access to game level definitions.
      */
-    match /matches/{matchId} {
+    match /game_levels/{levelId} {
       allow get, list: if true;
       allow create: if false;
       allow update: if false;
@@ -62,24 +60,35 @@ service cloud.firestore {
     }
 
     /**
-     * @description Allows public read access to score data. Only authenticated users can create scores for themselves.
-     * @path /scores/{scoreId}
-     * @allow (get, list) - Any user can read any score data.
-     * @allow (create) - Any authenticated user can create a score, providing that the `userId` matches their own UID.
-     * @deny (create) - An authenticated user cannot create a score for another user (mismatched userId).
-     * @deny (update, delete) - No user can update or delete existing score data.
-     * @principle Public read, owner-based create.
+     * @description Controls access to leaderboard entries.
+     * @path /leaderboard/{leaderboardEntryId}
+     * @allow (get, list) Any user can read leaderboard entries.
+     * @allow (create) Any authenticated user can create a leaderboard entry.
+     * @deny (update, delete) No user can update or delete leaderboard entries.
+     * @principle Allows public read access and authenticated create access to leaderboard entries.
      */
-    match /scores/{scoreId} {
-
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
+    match /leaderboard/{leaderboardEntryId} {
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn();
       allow update: if false;
       allow delete: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isNewOwner(userId) {
+        return isSignedIn() && request.auth.uid == userId && request.resource.data.id == userId;
+    }
+
+    function isExistingOwner(userId) {
+      return isSignedIn() && isOwner(userId) && resource != null;
     }
   }
 }

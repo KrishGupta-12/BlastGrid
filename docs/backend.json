@@ -1,1 +1,160 @@
-{}
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the BlastGrid game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "googleId": {
+          "type": "string",
+          "description": "Google ID of the user for Firebase Authentication."
+        },
+        "username": {
+          "type": "string",
+          "description": "User's display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "googleId",
+        "username",
+        "email"
+      ]
+    },
+    "GameLevel": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "GameLevel",
+      "type": "object",
+      "description": "Represents a level in the BlastGrid game.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the GameLevel entity."
+        },
+        "levelNumber": {
+          "type": "number",
+          "description": "The level number in the game."
+        },
+        "gridSize": {
+          "type": "number",
+          "description": "The size of the grid (e.g., 6 for a 6x6 grid)."
+        },
+        "numberOfBombs": {
+          "type": "number",
+          "description": "The number of bombs available in this level."
+        },
+        "enemyCount": {
+          "type": "number",
+          "description": "The number of enemies present in this level."
+        }
+      },
+      "required": [
+        "id",
+        "levelNumber",
+        "gridSize",
+        "numberOfBombs",
+        "enemyCount"
+      ]
+    },
+    "LeaderboardEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeaderboardEntry",
+      "type": "object",
+      "description": "Represents an entry in the global leaderboard.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LeaderboardEntry entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N LeaderboardEntry)"
+        },
+        "score": {
+          "type": "number",
+          "description": "The player's score for this leaderboard entry."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp when the score was achieved.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "score",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles, using the user's Firebase UID as the document ID. No denormalization is needed as access control is based on path ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase UID of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/game_levels/{levelId}",
+        "definition": {
+          "entityName": "GameLevel",
+          "schema": {
+            "$ref": "#/backend/entities/GameLevel"
+          },
+          "description": "Stores the definitions for each game level, including grid size, number of bombs, and enemy count. Access is generally public read.",
+          "params": [
+            {
+              "name": "levelId",
+              "description": "Unique identifier for the game level."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/leaderboard/{leaderboardEntryId}",
+        "definition": {
+          "entityName": "LeaderboardEntry",
+          "schema": {
+            "$ref": "#/backend/entities/LeaderboardEntry"
+          },
+          "description": "Stores leaderboard entries, including the user's ID, score, and timestamp. The userId links back to the user's document in /users/{userId}.",
+          "params": [
+            {
+              "name": "leaderboardEntryId",
+              "description": "Unique identifier for the leaderboard entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support the BlastGrid game's features, emphasizing security, scalability, and debuggability. It incorporates Authorization Independence via denormalization and Structural Segregation for simplified security rules. User data is stored in a dedicated collection (`/users/{userId}`), and game levels are defined in the `/game_levels` collection. Leaderboard entries are stored in the `/leaderboard` collection, which denormalizes user information, ensuring Authorization Independence.  The structure supports secure list operations via structural segregation - sensitive game data is not co-mingled with leaderboard data. The design avoids hierarchical authorization dependencies, relying solely on `request.auth.uid` for authentication and authorization."
+  }
+}

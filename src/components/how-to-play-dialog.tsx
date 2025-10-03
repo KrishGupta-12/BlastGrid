@@ -8,7 +8,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star, VenetianMask, Mouse } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star, VenetianMask, Mouse, ChevronsUp } from "lucide-react";
 
 type HowToPlayDialogProps = {
   isOpen: boolean;

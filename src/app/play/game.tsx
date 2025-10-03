@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -353,14 +354,16 @@ export default function Game() {
                     <AlertDialogTitle className="text-3xl font-bold text-center">
                         {gameStatus === 'WON' ? 'You Win!' : 'Game Over'}
                     </AlertDialogTitle>
-                    <AlertDialogDescription className="text-center text-lg">
+                    <AlertDialogDescription>
+                      <div className="text-center text-lg">
                         {gameStatus === 'WON' ? (
                           <>
                             You cleared the board in {formatTime(timer)}!
-                            {user && <div className="text-sm mt-2">Your score has been submitted to the leaderboard.</div>}
-                            {!user && <div className="text-sm mt-2">Log in to submit your score to the leaderboard.</div>}
+                            {user && <p className="text-sm mt-2">Your score has been submitted to the leaderboard.</p>}
+                            {!user && <p className="text-sm mt-2">Log in to submit your score to the leaderboard.</p>}
                           </>
                         ) : 'You clicked on a bomb!'}
+                      </div>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

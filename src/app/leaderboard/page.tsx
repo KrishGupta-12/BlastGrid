@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, where, limit } from 'firebase/firestore';
 import { Trophy } from 'lucide-react';

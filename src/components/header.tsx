@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -72,45 +73,23 @@ export function Header() {
         </div>
         <div className="flex items-center gap-4">
           {!isUserLoading && (
-            <div className="hidden md:flex items-center gap-4">
+            <div className="flex items-center gap-4">
               {user ? (
                  <>
                   <Button onClick={handleLogout} variant="ghost">
                     <LogOut className="mr-2" />
                     Sign Out
                   </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                       <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                         <Avatar className="h-9 w-9">
-                           <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
-                           <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-                         </Avatar>
-                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-56" align="end" forceMount>
-                      <DropdownMenuLabel className="font-normal">
-                        <div className="flex flex-col space-y-1">
-                          <p className="text-sm font-medium leading-none">
-                            {user.displayName || user.email}
-                          </p>
-                          <p className="text-xs leading-none text-muted-foreground">
-                            {user.email}
-                          </p>
-                        </div>
-                      </DropdownMenuLabel>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
                  </>
               ) : (
-                <>
+                <div className="hidden md:flex items-center gap-4">
                   <Link href="/login" passHref>
                     <Button variant="ghost">Login</Button>
                   </Link>
                   <Link href="/signup" passHref>
                     <Button>Sign Up</Button>
                   </Link>
-                </>
+                </div>
               )}
             </div>
           )}

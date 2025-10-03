@@ -1,15 +1,7 @@
-export type Cell = {
-  hasBomb: boolean;
-  isRevealed: boolean;
-  isFlagged: boolean;
-  adjacentBombs: number;
-};
+export enum CellType {
+  EMPTY,
+  SOFT_OBSTACLE,
+  HARD_OBSTACLE,
+}
 
-export type Grid = Cell[][];
-
-export type GameStatus = 'LOBBY' | 'PLAYING' | 'WON' | 'LOST';
-
-export type Position = {
-  row: number;
-  col: number;
-};
+export type Grid = CellType[][];

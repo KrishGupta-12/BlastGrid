@@ -1,5 +1,7 @@
 import type {Config} from 'tailwindcss';
 
+const plugin = require('tailwindcss/plugin')
+
 export default {
   darkMode: ['class'],
   content: [
@@ -12,7 +14,7 @@ export default {
       fontFamily: {
         body: ['Space Grotesk', 'sans-serif'],
         headline: ['Space Grotesk', 'sans-serif'],
-        code: ['monospace'],
+        mono: ['VT323', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
@@ -79,21 +81,28 @@ export default {
           },
         },
         'pulse-bomb': {
-          '0%, 100%': { transform: 'scale(1)' },
-          '50%': { transform: 'scale(1.1)' },
+          '0%, 100%': { transform: 'scale(1)', color: 'hsl(var(--destructive))' },
+          '50%': { transform: 'scale(1.2)', color: 'white' },
         },
-        'explode': {
-          '0%': { transform: 'scale(0.5)', opacity: '1' },
-          '100%': { transform: 'scale(1.5)', opacity: '0' },
-        }
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
-        'pulse-bomb': 'pulse-bomb 1s infinite',
-        'explode': 'explode 0.3s ease-out forwards',
+        'pulse-bomb': 'pulse-bomb 0.5s ease-in-out forwards',
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [
+    require('tailwindcss-animate'),
+    plugin(function({ addUtilities }) {
+      addUtilities({
+        '.border-outset': {
+          'border-style': 'outset',
+        },
+        '.border-inset': {
+          'border-style': 'inset',
+        },
+      })
+    })
+  ],
 } satisfies Config;

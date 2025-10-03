@@ -20,7 +20,7 @@ export default function Home() {
           </p>
 
           <div className="mt-10 flex flex-col sm:flex-row items-center gap-4">
-            <Link href="/play" passHref>
+            <Link href="/signup" passHref>
               <Button size="lg" className="text-lg px-8 py-6 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 transform hover:scale-105">
                 <Gamepad2 className="mr-3 h-6 w-6" />
                 Play Now

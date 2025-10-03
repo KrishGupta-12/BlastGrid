@@ -47,9 +47,9 @@ type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'MASTER';
 
 const difficulties = {
   EASY: { size: 6, bombs: 5 },
-  MEDIUM: { size: 9, bombs: 15 },
-  HARD: { size: 12, bombs: 30 },
-  MASTER: { size: 15, bombs: 60 },
+  MEDIUM: { size: 9, bombs: 10 },
+  HARD: { size: 10, bombs: 15 },
+  MASTER: { size: 12, bombs: 20 },
 };
 
 export default function Game() {

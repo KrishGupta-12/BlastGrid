@@ -21,7 +21,7 @@ export function Header() {
   };
   
   const navLinks = [
-    // Leaderboard link removed
+    // All links removed as per request
   ];
 
   const NavLinks = ({ className }: { className?: string }) => (
@@ -38,6 +38,12 @@ export function Header() {
           {link.label}
         </Link>
       ))}
+      {!isUserLoading && user && (
+         <Button onClick={handleLogout} variant="ghost" className="hidden md:flex">
+            <LogOut className="mr-2" />
+            Sign Out
+          </Button>
+      )}
     </nav>
   );
 
@@ -52,25 +58,14 @@ export function Header() {
           <NavLinks />
         </div>
         <div className="flex items-center gap-4">
-          {!isUserLoading && (
-            <div className="flex items-center gap-4">
-              {user ? (
-                 <>
-                  <Button onClick={handleLogout} variant="ghost">
-                    <LogOut className="mr-2" />
-                    Sign Out
-                  </Button>
-                 </>
-              ) : (
-                <div className="hidden md:flex items-center gap-4">
-                  <Link href="/login" passHref>
-                    <Button variant="ghost">Login</Button>
-                  </Link>
-                  <Link href="/signup" passHref>
-                    <Button>Sign Up</Button>
-                  </Link>
-                </div>
-              )}
+          {!isUserLoading && !user && (
+            <div className="hidden md:flex items-center gap-4">
+              <Link href="/login" passHref>
+                <Button variant="ghost">Login</Button>
+              </Link>
+              <Link href="/signup" passHref>
+                <Button>Sign Up</Button>
+              </Link>
             </div>
           )}
           <div className="md:hidden">

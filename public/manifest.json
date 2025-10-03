@@ -4,8 +4,8 @@
   "description": "A retro-style bomb finding game.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8f9fa",
-  "theme_color": "#4A90E2",
+  "background_color": "#111827",
+  "theme_color": "#8b5cf6",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",

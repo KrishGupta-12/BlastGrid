@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { Gamepad2, Trophy } from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import Link from "next/link";
-import { Header } from "@/components/header";
 
 export default function Home() {
   return (
@@ -16,7 +15,7 @@ export default function Home() {
 
           <p className="mt-4 max-w-2xl mx-auto text-lg md:text-xl text-neutral-300">
             The classic bomb-finding puzzle game, reimagined with a modern, dark twist.
-            Test your logic, race the clock, and climb the global leaderboard.
+            Test your logic, race the clock, and track your personal bests.
           </p>
 
           <div className="mt-10 flex flex-col sm:flex-row items-center gap-4">
@@ -24,12 +23,6 @@ export default function Home() {
               <Button size="lg" className="text-lg px-8 py-6 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 transform hover:scale-105">
                 <Gamepad2 className="mr-3 h-6 w-6" />
                 Play Now
-              </Button>
-            </Link>
-            <Link href="/leaderboard" passHref>
-              <Button size="lg" variant="outline" className="text-lg px-8 py-6 border-2 border-primary/50 hover:bg-primary/10 hover:text-primary-foreground transition-all duration-300 transform hover:scale-105">
-                <Trophy className="mr-3 h-6 w-6" />
-                View Leaderboard
               </Button>
             </Link>
           </div>

@@ -21,8 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, setDoc } from 'firebase/firestore';
+import { useFirebase, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type Cell = {
@@ -199,7 +199,7 @@ export default function Game() {
     return newGrid;
   };
   
-  const checkForWin = async (currentGrid: Grid) => {
+  const checkForWin = (currentGrid: Grid) => {
     const nonBombCells = gridSize * gridSize - bombCount;
     const revealedCount = currentGrid.flat().filter(cell => cell.isRevealed && !cell.hasBomb).length;
     if (revealedCount === nonBombCells) {
@@ -216,16 +216,22 @@ export default function Game() {
       if(user && firestore && userDocRef) {
         const currentBest = userProfile?.personalBests?.[difficulty] ?? Infinity;
         if (timer < currentBest) {
-            try {
-                await setDoc(userDocRef, {
-                    personalBests: {
-                        ...userProfile?.personalBests,
-                        [difficulty]: timer
-                    }
-                }, { merge: true });
-            } catch (error) {
-               console.error("Error updating personal best: ", error);
-            }
+            const newPersonalBests = {
+              personalBests: {
+                  ...userProfile?.personalBests,
+                  [difficulty]: timer
+              }
+            };
+            // Non-blocking write with contextual error handling
+            setDoc(userDocRef, newPersonalBests, { merge: true })
+              .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: userDocRef.path,
+                  operation: 'update',
+                  requestResourceData: newPersonalBests,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+              });
         }
       }
     }
@@ -393,7 +399,7 @@ export default function Game() {
                     <AlertDialogTitle className="text-3xl font-bold text-center">
                         {gameStatus === 'WON' ? 'You Win!' : 'Game Over'}
                     </AlertDialogTitle>
-                    <div className="text-center text-lg text-muted-foreground pt-2">
+                    <div className="text-center text-muted-foreground pt-2">
                       {gameStatus === 'WON' ? (
                         <div>
                           <p>You cleared the board in {formatTime(timer)}!</p>
@@ -411,3 +417,5 @@ export default function Game() {
     </div>
   );
 }
+
+    

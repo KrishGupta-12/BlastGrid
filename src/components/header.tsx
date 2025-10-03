@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, BombIcon, User } from "lucide-react";
-import { usePathname } from 'next/navigation';
+import { Menu, BombIcon, User, LogOut } from "lucide-react";
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from "@/lib/utils";
 import { useUser } from "@/firebase";
 import {
@@ -16,9 +16,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { getAuth, signOut } from "firebase/auth";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 const navLinks = [
-  { href: "/play", label: "Play" },
   { href: "/leaderboard", label: "Leaderboard" },
 ];
 
@@ -26,10 +26,22 @@ export function Header() {
   const pathname = usePathname();
   const { user, isUserLoading } = useUser();
   const auth = getAuth();
+  const router = useRouter();
 
   const handleLogout = () => {
     signOut(auth);
+    router.push('/');
   };
+  
+  const getInitials = (name: string | null | undefined) => {
+    if (!name) return "?";
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return names[0][0] + names[names.length - 1][0];
+    }
+    return name.slice(0, 2);
+  }
+
 
   const NavLinks = ({ className }: { className?: string }) => (
     <nav className={cn("flex items-center gap-4 lg:gap-6", className)}>
@@ -62,32 +74,34 @@ export function Header() {
           {!isUserLoading && (
             <div className="hidden md:flex items-center gap-4">
               {user ? (
-                 <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                     <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                       <User className="h-5 w-5" />
-                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56" align="end" forceMount>
-                    <DropdownMenuLabel className="font-normal">
-                      <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none">
-                          {user.displayName || user.email}
-                        </p>
-                        <p className="text-xs leading-none text-muted-foreground">
-                          {user.email}
-                        </p>
-                      </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                     <DropdownMenuItem asChild>
-                       <Link href="/profile">Profile</Link>
-                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleLogout}>
-                      Log out
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                 <>
+                  <Button onClick={handleLogout} variant="ghost">
+                    <LogOut className="mr-2" />
+                    Sign Out
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                       <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                         <Avatar className="h-9 w-9">
+                           <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
+                           <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                         </Avatar>
+                       </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-56" align="end" forceMount>
+                      <DropdownMenuLabel className="font-normal">
+                        <div className="flex flex-col space-y-1">
+                          <p className="text-sm font-medium leading-none">
+                            {user.displayName || user.email}
+                          </p>
+                          <p className="text-xs leading-none text-muted-foreground">
+                            {user.email}
+                          </p>
+                        </div>
+                      </DropdownMenuLabel>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                 </>
               ) : (
                 <>
                   <Link href="/login" passHref>
@@ -111,11 +125,12 @@ export function Header() {
               <SheetContent side="right">
                 <div className="flex flex-col gap-6 pt-10">
                   <NavLinks className="flex-col !items-start gap-6" />
-                   <div className="flex flex-col gap-4 mt-4">
+                   <div className="flex flex-col gap-4 mt-4 border-t pt-6">
                       {user ? (
                         <>
-                           <Link href="/profile" className="text-foreground/60 hover:text-foreground/80">Profile</Link>
-                           <Button onClick={handleLogout} variant="ghost" className="justify-start p-0 text-foreground/60 hover:text-foreground/80">Log out</Button>
+                           <Button onClick={handleLogout} variant="ghost" className="justify-start p-0 text-foreground/60 hover:text-foreground/80">
+                            Sign out
+                           </Button>
                         </>
                       ) : (
                         <>

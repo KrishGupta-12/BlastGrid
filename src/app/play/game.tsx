@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -200,7 +201,8 @@ export default function Game() {
               default: position = { x: -20, y: Math.random() * ARENA_HEIGHT }; break; // Left
           }
           const health = 20 + Math.floor(survivalTime / 10);
-          setEnemies(e => [...e, {id: `enemy-${currentTime}`, position, isAlive: true, health }]);
+          const newEnemyId = `enemy-${currentTime}-${Math.random()}`;
+          setEnemies(e => [...e, {id: newEnemyId, position, isAlive: true, health }]);
       }
       
       // Update Projectiles & Check Collision
@@ -398,3 +400,5 @@ export default function Game() {
     </div>
   );
 }
+
+    

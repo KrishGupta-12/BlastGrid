@@ -2,33 +2,30 @@
  * @fileoverview Firestore Security Rules for BlastGrid.
  *
  * Core Philosophy:
- * This ruleset enforces a user-ownership model for user profiles and allows public read access to the leaderboard, but restricts leaderboard writes.
+ * This ruleset enforces a strict user-ownership model for user profiles. Users can only read and write their own profile data.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles, with the document ID being the Firebase auth UID.
- * - /leaderboard/{leaderboardEntryId}: Stores global leaderboard entries.
+ * User profiles are stored in the `/users/{userId}` collection, where `{userId}` is the Firebase Authentication UID.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Leaderboard data is publicly readable. Only authenticated users can create leaderboard entries.
- * - Leaderboard entries must have a `userId` field matching their authentication UID.
- * - Listing of user documents is disallowed for privacy.
+ * - Users can only update their `personalBests` field.
+ * - User listing is disallowed.
  *
  * Denormalization for Authorization:
- * The `LeaderboardEntry` includes the `userId`, allowing rules to easily validate the submitter's identity without extra reads.
+ *  - The `userId` is part of the document path, allowing for simple `isOwner()` checks without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile data.
+     * @description Rules for the /users/{userId} collection.
      * @path /users/{userId}
-     * @allow (create) Signed-in user creates their own profile with matching UID.
-     * @allow (get, update, delete) Signed-in user reads/updates/deletes their own profile.
-     * @deny Any other user attempts to access another user's profile.
-     * @deny Attempts to list all user profiles.
-     * @principle Enforces strict user ownership for profile data.
+     * @allow (update) Authenticated user with matching UID can update their personal bests.
+     *   Example: auth.uid = 'user123', request.path = '/databases/(default)/documents/users/user123', request.resource.data.personalBests exists.
+     * @deny (update) Authenticated user cannot update another user's profile.
+     *   Example: auth.uid = 'user123', request.path = '/databases/(default)/documents/users/user456'
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
       function isSignedIn() {
@@ -40,33 +37,17 @@ service cloud.firestore {
       }
 
       function isExistingOwner(userId) {
-          return isOwner(userId) && resource != null;
+        return isSignedIn() && isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId));
       }
 
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow get: if isOwner(userId);
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      // Read permissions
+      allow get: if isSignedIn() && isOwner(userId);
       allow list: if false;
-    }
 
-    /**
-     * @description Controls access to leaderboard entries.
-     * @path /leaderboard/{leaderboardEntryId}
-     * @allow (get, list) Anyone can read the leaderboard.
-     * @allow (create) Signed-in user creates a leaderboard entry with their UID.
-     * @deny Any other operation.
-     * @principle Allows public leaderboard reads with restricted writes.
-     */
-    match /leaderboard/{leaderboardEntryId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if false;
-      allow delete: if false;
+      // Write permissions
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
   }
 }

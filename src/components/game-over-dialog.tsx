@@ -1,3 +1,4 @@
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +26,7 @@ export function GameOverDialog({ isOpen, score, onRestart }: GameOverDialogProps
           <AlertDialogTitle className="text-3xl font-bold text-center">Game Over</AlertDialogTitle>
           <AlertDialogDescription className="text-center text-lg">
             You survived for:
-            <p className="text-2xl font-bold text-primary">{formatTime(score)}</p>
+            <div className="text-2xl font-bold text-primary">{formatTime(score)}</div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="sm:justify-center gap-2">
